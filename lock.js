@@ -53,9 +53,9 @@ window.nbGet=async p=>{
 };
 /* Kopfzeile: installieren und sperren */
 const bar=document.createElement("div");bar.id="apb";
-bar.innerHTML=`<button class="ghost" id="ains" hidden></button><button class="ghost" id="alock"></button>`;
+bar.innerHTML=`<button class="ghost" id="ains" hidden></button><button class="ghost" id="asyn" data-a="syn"></button><button class="ghost" id="alock"></button>`;
 document.querySelector("#top .in").after(bar);
-const label=()=>{bar.querySelector("#ains").textContent=T("نصب روی گوشی","App installieren");bar.querySelector("#alock").textContent=T("قفل کن","Sperren")};label();
+const label=()=>{bar.querySelector("#ains").textContent=T("نصب روی گوشی","App installieren");bar.querySelector("#asyn").textContent=T("همگام‌سازی","Abgleich");bar.querySelector("#alock").textContent=T("قفل کن","Sperren")};label();
 document.addEventListener("click",e=>{if(e.target.closest("[data-a=lang]"))setTimeout(label)});
 let ask=null;
 addEventListener("beforeinstallprompt",e=>{e.preventDefault();ask=e;bar.querySelector("#ains").hidden=false});
