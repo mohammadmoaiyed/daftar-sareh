@@ -1,0 +1,17 @@
+/* Offline-Kopie. Fasst nur Caches mit eigenem Namen an. */
+const P="sareh-de-",C=P+"118e7e379a",F=P+"fonts",FILES=["./","index.html","app.js","app.css","lock.js","lock.css","manifest.webmanifest","icon-192.png","icon-512.png","data/salt.bin","data/index.bin","data/telc-1.bin","data/telc-2.bin","data/telc-3.bin","data/telc-4.bin"];
+self.addEventListener("install",e=>e.waitUntil(caches.open(C).then(c=>c.addAll(FILES.map(f=>new Request(f,{cache:"reload"})))).then(()=>self.skipWaiting())));
+self.addEventListener("activate",e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(n=>n.startsWith(P)&&n!==C&&n!==F).map(n=>caches.delete(n)))).then(()=>self.clients.claim())));
+self.addEventListener("fetch",e=>{
+  const r=e.request,u=new URL(r.url);if(r.method!=="GET")return;
+  if(/^fonts\.(googleapis|gstatic)\.com$/.test(u.hostname)){
+    e.respondWith(caches.open(F).then(async c=>(await c.match(r))||fetch(r).then(x=>{if(x.ok||x.type==="opaque")c.put(r,x.clone());return x})));return}
+  if(!u.href.startsWith(self.registration.scope))return;
+  e.respondWith((async()=>{
+    const c=await caches.open(C),old=await c.match(r,{ignoreSearch:true});
+    const net=fetch(r).then(x=>{if(x.ok)c.put(r,x.clone());return x});
+    if(!old)return net;
+    net.catch(()=>{});
+    return Promise.race([net.catch(()=>old),new Promise(k=>setTimeout(()=>k(old),3000))]);
+  })());
+});
