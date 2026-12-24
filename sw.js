@@ -1,5 +1,5 @@
 /* Offline-Kopie. Fasst nur Caches mit eigenem Namen an. */
-const P="sareh-de-",C=P+"118e7e379a",F=P+"fonts",FILES=["./","index.html","app.js","app.css","lock.js","lock.css","manifest.webmanifest","icon-192.png","icon-512.png","data/salt.bin","data/index.bin","data/telc-1.bin","data/telc-2.bin","data/telc-3.bin","data/telc-4.bin"];
+const P="sareh-de-",C=P+"235924c1e7",F=P+"fonts",FILES=["./","index.html","app.js","app.css","lock.js","lock.css","manifest.webmanifest","icon-192.png","icon-512.png","data/salt.bin","data/index.bin","data/telc-1.bin","data/telc-2.bin","data/telc-3.bin","data/telc-4.bin","data/telc-5.bin","data/telc-6.bin","data/telc-7.bin","data/telc-8.bin","data/telc-9.bin","data/telc-10.bin"];
 self.addEventListener("install",e=>e.waitUntil(caches.open(C).then(c=>c.addAll(FILES.map(f=>new Request(f,{cache:"reload"})))).then(()=>self.skipWaiting())));
 self.addEventListener("activate",e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(n=>n.startsWith(P)&&n!==C&&n!==F).map(n=>caches.delete(n)))).then(()=>self.clients.claim())));
 self.addEventListener("fetch",e=>{
