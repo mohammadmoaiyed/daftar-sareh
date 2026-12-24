@@ -25,13 +25,13 @@ const fa=s=>`<div dir="auto">${fmt(s).replace(/\[\[(.+?)\]\]/g,'<bdi dir="ltr">$
 
 /* ---------- Speichern: immer lokal, dazu Cloud wenn vorhanden ---------- */
 const S={att:ls.get(LK+"att",{}),words:ls.get(LK+"words",{})};
-let dirty=ls.get(LK+"dirty",{}),db=null,uid=null,cloud="local",busy=false,ft,sy=null;
+let dirty=ls.get(LK+"dirty",{}),db=null,uid=null,cloud="local",busy=false,ft,sy=null,sh=null,mch=false;
 /* mt = letzte Aenderung je Eintrag, rip = Zeitpunkt der Loeschung; beides braucht der Abgleich */
 const mt=ls.get(LK+"mt",{}),rip=ls.get(LK+"rip",{});
 const keep=k=>{ls.set(LK+k,S[k]);ls.set(LK+"dirty",dirty);ls.set(LK+"mt",mt);ls.set(LK+"rip",rip)};
 const now1=key=>Math.max(Date.now(),(mt[key]||0)+1,(rip[key]||0)+1);
-function put(k,id,o,t){const key=k+"/"+id;S[k][id]=o;mt[key]=t||now1(key);delete rip[key];dirty[key]=1;keep(k);clearTimeout(ft);ft=setTimeout(flush,1200);sy?.touch()}
-function del(k,id){const key=k+"/"+id;delete S[k][id];rip[key]=now1(key);delete mt[key];dirty[key]=2;keep(k);clearTimeout(ft);ft=setTimeout(flush,300);sy?.touch()}
+function put(k,id,o,t){const key=k+"/"+id;S[k][id]=o;mt[key]=t||now1(key);delete rip[key];dirty[key]=1;keep(k);clearTimeout(ft);ft=setTimeout(flush,1200);sy?.touch();sh?.touch()}
+function del(k,id){const key=k+"/"+id;delete S[k][id];rip[key]=now1(key);delete mt[key];dirty[key]=2;keep(k);clearTimeout(ft);ft=setTimeout(flush,300);sy?.touch();sh?.touch()}
 const isO=o=>!!o&&typeof o==="object"&&!Array.isArray(o),own=(o,k)=>isO(o)&&Object.hasOwn(o,k)?o[k]:undefined;
 const good=(k,o)=>isO(o)&&(k==="att"?typeof o.exam==="string"&&isO(o.ans)&&Array.isArray(o.parts):typeof o.w==="string"&&typeof o.fa==="string");
 const IDS=/^[a-z][a-z0-9]{3,}$/,stamp=(k,o,t)=>+t||(k==="att"&&(o.done||o.started))||1;
@@ -57,6 +57,7 @@ function merge(far){
     }
     keep(k);
   }
+  mch=ch;
   if(ch&&!run&&!card&&!$("dlg").open&&!/^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName))draw(true);
   return push;
 }
@@ -75,7 +76,8 @@ async function flush(){
   if(cloud==="ok"&&Object.keys(dirty).length){clearTimeout(ft);ft=setTimeout(flush,1500)}
 }
 const SY={ok:["بین دستگاه‌هایت همگام است","Auf allen Geräten gleich"],wait:["در حال همگام‌سازی…","Wird abgeglichen…"],net:["اینترنت نیست؛ روی همین دستگاه ذخیره شد و بعداً همگام می‌شود","Offline: hier gespeichert, wird später abgeglichen"],busy:["گیت‌هاب جواب نداد؛ خودش دوباره امتحان می‌کند","GitHub antwortet nicht, neuer Versuch folgt"],auth:["توکن دیگر کار نمی‌کند؛ از دکمه همگام‌سازی یک توکن تازه بده","Token ungültig, bitte neu verbinden"],scope:["این توکن اجازه gist ندارد؛ یک توکن تازه بساز","Token ohne gist-Recht, bitte neu erstellen"],bad:["فایل همگام‌سازی خراب است؛ چیزی روی آن نوشته نشد","Abgleich-Datei beschädigt, nichts überschrieben"]};
-function syncUI(){const m=$("symsg");if(m)m.textContent=sy&&SY[sy.state]?T(...SY[sy.state]):"";$("sync").textContent=sy&&SY[sy.state]?T(...SY[sy.state]):cloud==="ok"?T("ذخیره خودکار در حساب تو","Wird automatisch in deinem Konto gespeichert"):cloud==="err"?T("ذخیره آنلاین وصل نیست؛ فعلاً روی همین گوشی ذخیره می‌شود","Offline: vorerst nur auf diesem Gerät gespeichert"):T("ذخیره روی همین گوشی","Wird auf diesem Gerät gespeichert")}
+const SH={ok:["در دفتر مشترک ذخیره شد","Im gemeinsamen Heft gespeichert"],wait:["در حال ذخیره در دفتر مشترک…","Wird im gemeinsamen Heft gespeichert…"],net:["اینترنت نیست؛ روی همین گوشی ذخیره شد و بعداً خودش به دفتر مشترک می‌رود","Offline: hier gespeichert, folgt später"],busy:["دفتر مشترک جواب نداد؛ خودش دوباره امتحان می‌کند","Keine Antwort, neuer Versuch folgt"],auth:["لینک دفتر مشترک دیگر کار نمی‌کند؛ لینک تازه لازم است. کارت روی همین گوشی می‌ماند","Link ungültig, bitte neuen Link öffnen"],scope:["لینک دفتر مشترک اجازه ذخیره ندارد؛ لینک تازه لازم است. کارت روی همین گوشی می‌ماند","Link ohne Schreibrecht"],gone:["دفتر مشترک پیدا نشد؛ لینک تازه لازم است. کارت روی همین گوشی می‌ماند","Gemeinsames Heft nicht gefunden"],bad:["فایل دفتر مشترک خراب است؛ چیزی روی آن نوشته نشد","Datei beschädigt, nichts überschrieben"]};
+function syncUI(){const m=$("symsg"),h=$("shmsg");if(m)m.textContent=sy&&SY[sy.state]?T(...SY[sy.state]):"";if(h)h.textContent=sh&&SH[sh.state]?T(...SH[sh.state]):"";$("sync").textContent=sh&&SH[sh.state]?T(...SH[sh.state]):sy&&SY[sy.state]?T(...SY[sy.state]):cloud==="ok"?T("ذخیره خودکار در حساب تو","Wird automatisch in deinem Konto gespeichert"):cloud==="err"?T("ذخیره آنلاین وصل نیست؛ فعلاً روی همین گوشی ذخیره می‌شود","Offline: vorerst nur auf diesem Gerät gespeichert"):T("ذخیره روی همین گوشی","Wird auf diesem Gerät gespeichert")}
 async function connect(){
   if(!window.claude?.use)return;
   try{
@@ -385,7 +387,7 @@ function vGrammar(){
   return `<h2>${T("گرامر سوال‌ها","Grammatik aus den Prüfungen")}</h2>`+L.map(g=>{const s=st[g.title];return gcard(g,false,s?` <span class="mu">${num(s[0])} ${T("از","von")} ${num(s[1])} ${T("درست","richtig")}</span>`:"")}).join("");
 }
 const vBack0=()=>`<div class="empty"><h2>${T("هنوز آزمونی نداده‌ای","Noch keine Prüfung gemacht")}</h2><p>${T("بعد از اولین آزمون، نمره هر بخش، زمان و نقطه‌ضعف‌هایت اینجا می‌آید.","Nach der ersten Prüfung siehst du hier Punkte, Zeit und Schwächen.")}</p><button class="pri" data-a="tab" data-v="exams">${T("رفتن به آزمون‌ها","Zu den Prüfungen")}</button></div>`;
-function vBack(){return `<h3>${T("همگام‌سازی و پشتیبان","Abgleich und Sicherung")}</h3>${sy?`<p>${sy.state==="off"?T("همگام‌سازی اختیاری است و آزمون‌ها بدون آن هم کامل کار می‌کنند. فقط برای وقتی است که همین دفتر را روی چند گوشی یا لپ‌تاپ خودت می‌خواهی.","Der Abgleich ist freiwillig. Alle Prüfungen funktionieren auch ohne ihn."):T(...SY[sy.state])}</p><div class="row"><button data-a="syn">${sy.state==="off"?T("روشن کردن همگام‌سازی","Abgleich einschalten"):T("همگام‌سازی","Abgleich")}</button></div>`:""}
+function vBack(){return vShare()+`<h3>${T("همگام‌سازی و پشتیبان","Abgleich und Sicherung")}</h3>${sy?`<p>${sy.state==="off"?T("همگام‌سازی اختیاری است و آزمون‌ها بدون آن هم کامل کار می‌کنند. فقط برای وقتی است که همین دفتر را روی چند گوشی یا لپ‌تاپ خودت می‌خواهی.","Der Abgleich ist freiwillig. Alle Prüfungen funktionieren auch ohne ihn."):T(...SY[sy.state])}</p><div class="row"><button data-a="syn">${sy.state==="off"?T("روشن کردن همگام‌سازی","Abgleich einschalten"):T("همگام‌سازی","Abgleich")}</button></div>`:""}
   <p class="mu">${T("پشتیبان همه نتیجه‌ها، لغت‌ها و آزمون‌های نیمه‌کاره را دارد. برگرداندنش چیزی را پاک نمی‌کند.","Enthält alle Ergebnisse, Wörter und offenen Prüfungen. Beim Zurückholen wird nichts gelöscht.")}</p>
   <div class="row"><button data-a="bfile">${T("دانلود پشتیبان","Sicherung laden")}</button><button data-a="bopen">${T("برگرداندن از فایل","Aus Datei zurückholen")}</button></div>
   <div class="row"><button data-a="bcopy">${T("کپی به شکل متن","Als Text kopieren")}</button><button data-a="bpaste">${T("وارد کردن متن","Text einfügen")}</button></div>`}
@@ -398,6 +400,20 @@ function vStats(){
   <h3>${T("آزمون‌های قبلی","Bisherige Prüfungen")}</h3>${A.map(a=>{const g=grade(a);return `<div class="w"><div><bdi><b>${esc(E[a.exam].title)}</b></bdi><br><span class="mu">${day(a.done)}${a.only?T("، تمرین اشتباه‌ها",", Fehlertraining"):""}</span></div><b>${num(g.pct)}${T("٪"," %")}</b><button data-a="res" data-v="${a.id}">${T("دیدن","Öffnen")}</button><button data-a="delq" data-v="${a.id}">${T("حذف","Löschen")}</button></div>`}).join("")}
   ${vBack()}`;
 }
+function save(o,n){const u=URL.createObjectURL(new Blob([JSON.stringify(o)],{type:"application/json"})),l=document.createElement("a");l.href=u;l.download=n;document.body.append(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),30000);toast(T("فایل پشتیبان در دانلودها ذخیره می‌شود","Sicherung wird heruntergeladen"))}
+/* Gemeinsames Heft */
+function vShare(){if(!sh)return "";const on=sh.state!=="off";
+  return `<h3>${T("دفتر مشترک","Gemeinsames Heft")}</h3>${on?`<p id="shmsg" role="status">${T(...SH[sh.state])}</p><p class="mu">${T("هر چیزی که هر کدامتان ثبت کنید، خودکار برای همه ذخیره می‌شود.","Alles wird automatisch für alle gespeichert.")}</p><div class="row"><button class="pri" data-a="shlink">${T("فرستادن لینک دعوت","Link teilen")}</button><button data-a="shoff">${T("جدا کردن این دستگاه","Gerät trennen")}</button></div>`
+  :`<p>${T("با دفتر مشترک، کار تو و دوستت خودکار یک‌جا ذخیره می‌شود. فقط سازنده دفتر یک بار آن را روشن می‌کند؛ بقیه فقط لینک و رمز لازم دارند.","Einer schaltet es einmal ein, alle anderen brauchen nur Link und Passwort.")}</p><div class="row"><button data-a="shnew">${T("روشن کردن دفتر مشترک","Gemeinsames Heft einrichten")}</button></div>`}${ls.get(LK+"bak0")?`<div class="row"><button data-a="shbak">${T("دانلود نسخه قبل از اشتراک","Stand vor dem Teilen laden")}</button></div>`:""}`}
+function shDlg(){dlg(`<h2>${T("روشن کردن دفتر مشترک","Gemeinsames Heft einrichten")}</h2><p class="opt">${T("این کار فقط برای صاحب دفتر است، یک بار. دوستت هیچ‌کدام از این‌ها را لازم ندارد.","Nur für die Besitzerin, einmalig.")}</p><ol class="steps">
+  <li>${T("این صفحه را باز کن و فقط دکمه سبز Create repository را بزن.","Seite öffnen und „Create repository“ wählen.")}<br><a class="btn" target="_blank" rel="noopener" href="https://github.com/new?name=${sh.DATA}&visibility=private">${T("۱. ساخت جای ذخیره","1. Speicherort anlegen")}</a></li>
+  <li>${T("این صفحه را باز کن. زیر Repository access گزینه <bdi>Only select repositories</bdi> را بزن و فقط","Seite öffnen, „Only select repositories“ und nur")} <bdi>${sh.DATA}</bdi> ${T("را انتخاب کن. بعد Generate token را بزن.","wählen, dann „Generate token“.")}<br><a class="btn" target="_blank" rel="noopener" href="https://github.com/settings/personal-access-tokens/new?name=daftar-sareh&expires_in=none&contents=write">${T("۲. ساخت کلید","2. Schlüssel erstellen")}</a></li>
+  <li>${T("متنی را که با <bdi dir=ltr>github_pat_</bdi> شروع می‌شود کپی کن و اینجا بچسبان.","Text mit github_pat_ kopieren und hier einfügen.")}</li></ol>
+  <label for="shk">${T("کلید","Schlüssel")}</label><input id="shk" type="password" dir="ltr" autocomplete="off" autocapitalize="none" spellcheck="false">
+  <label for="shp">${T("رمز ورود همین دفتر","Passwort dieses Hefts")}</label><input id="shp" type="password" dir="ltr" autocomplete="off" autocapitalize="none" spellcheck="false">
+  <p id="sherr" role="alert"></p><p class="mu">${T("هر کس لینک و رمز را داشته باشد می‌تواند نتیجه‌های این دفتر مشترک را ببیند و عوض کند. به بقیه گیت‌هابت دسترسی ندارد.","Wer Link und Passwort hat, kann diese Ergebnisse lesen und ändern, sonst nichts.")}</p>
+  <div class="row"><button class="pri" data-a="shmake">${T("بساز","Einrichten")}</button><button data-a="close">${T("بستن","Schließen")}</button></div>`)}
+function shLink(){dlg(`<h2>${T("لینک دعوت","Einladungslink")}</h2><p>${T("این لینک را برای دوستت بفرست و رمز دفتر را جدا به او بگو. خودت هم روی گوشی یا لپ‌تاپ دیگرت همین لینک را باز کن.","Link schicken, Passwort getrennt mitteilen.")}</p><textarea id="shl" rows="4" readonly dir="ltr" class="de">${esc(sh.link)}</textarea><div class="row"><button class="pri" data-a="shcopy">${T("کپی لینک","Link kopieren")}</button>${navigator.share?`<button data-a="shsend">${T("فرستادن","Teilen")}</button>`:""}<button data-a="close">${T("بستن","Schließen")}</button></div>`)}
 function synDlg(){
   if(!sy)return;
   if(sy.state!=="off"&&sy.state!=="auth"&&sy.state!=="scope")return dlg(`<h2>${T("همگام‌سازی روشن است","Abgleich ist an")}</h2><p>${T("حساب گیت‌هاب","GitHub-Konto")}: <bdi dir="ltr">${esc(sy.login)}</bdi></p><p id="symsg" role="status">${T(...SY[sy.state])}</p><p class="mu">${T("روی هر دستگاه دیگر هم همین‌جا با همین حساب گیت‌هاب وصل شو.","Auf jedem weiteren Gerät mit demselben GitHub-Konto verbinden.")}</p><div class="row"><button class="pri" data-a="synow">${T("الان همگام کن","Jetzt abgleichen")}</button><button data-a="synoff">${T("قطع این دستگاه","Gerät trennen")}</button><button data-a="close">${T("بستن","Schließen")}</button></div>`);
@@ -448,8 +464,16 @@ const AC={
   bcopy(){const t=JSON.stringify(state());navigator.clipboard.writeText(t).then(()=>toast(T("کپی شد","Kopiert")),()=>dlg(`<h2>${T("این متن را کپی کن","Text kopieren")}</h2><textarea rows="8" readonly class="de">${esc(t)}</textarea><div class="row"><button data-a="close">${T("بستن","Schließen")}</button></div>`))},
   bpaste(){dlg(`<h2>${T("متن پشتیبان را بچسبان","Sicherung einfügen")}</h2><textarea id="bin" rows="8" class="de"></textarea><div class="row"><button class="pri" data-a="bin">${T("وارد کن","Übernehmen")}</button><button data-a="close">${T("بستن","Schließen")}</button></div>`)},
   bin(){restore($("bin").value)},
-  bfile(){const d=new Date(),n=`daftar-sareh-${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}.json`,u=URL.createObjectURL(new Blob([JSON.stringify(state())],{type:"application/json"})),l=document.createElement("a");l.href=u;l.download=n;document.body.append(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),30000);toast(T("فایل پشتیبان در دانلودها ذخیره می‌شود","Sicherung wird heruntergeladen"))},
+  bfile(){const d=new Date();save(state(),`daftar-sareh-${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}.json`)},
   bopen(){const i=document.createElement("input");i.type="file";i.accept=".json,application/json,text/plain";i.onchange=async()=>{if(i.files[0])restore(await i.files[0].text())};i.click()},
+  shnew:shDlg,shlink:shLink,
+  shcopy(){navigator.clipboard.writeText(sh.link).then(()=>toast(T("لینک کپی شد","Link kopiert")),()=>$("shl").select())},
+  shsend(){navigator.share({title:T("دفتر درسی ساره","Sarehs Lernheft"),url:sh.link}).catch(()=>{})},
+  shbak(){save(ls.get(LK+"bak0"),"daftar-sareh-ghabl.json")},
+  shoff(){sh.off();draw(true);toast(T("این دستگاه جدا شد. اطلاعاتت روی همین گوشی می‌ماند.","Getrennt, Daten bleiben hier."))},
+  async shmake(v,b){const t=$("shk").value.trim(),m=$("sherr"),pw=$("shp").value;if(!t||!pw){m.textContent=T("کلید و رمز را بنویس.","Schlüssel und Passwort eingeben.");return}
+    b.disabled=true;m.textContent=T("در حال ساختن…","Wird eingerichtet…");
+    try{await sh.make(t,pw);draw(true);shLink()}catch(e){b.disabled=false;const X={kind:["این متن کلید درست نیست. باید با github_pat شروع شود.","Falsche Art von Schlüssel."],auth:["کلید درست نیست. کامل کپی‌اش کن.","Schlüssel stimmt nicht."],pw:["رمز دفتر درست نیست.","Das Passwort stimmt nicht."],repo:["جای ذخیره پیدا نشد. قدم ۱ را انجام بده و در قدم ۲ همان را انتخاب کن.","Repository nicht gefunden."],public:["این جای ذخیره عمومی است. باید Private باشد.","Repository muss privat sein."],wide:["این کلید به چیزهای دیگر گیت‌هابت هم دسترسی دارد. یک کلید تازه بساز و فقط همان یک مورد را انتخاب کن.","Schlüssel öffnet zu viel, bitte nur dieses eine Repository wählen."],scope:["این کلید اجازه نوشتن ندارد. از دکمه ۲ دوباره بساز.","Kein Schreibrecht."]};m.textContent=T(...(X[e.message]||["وصل نشد. اینترنت را چک کن و دوباره بزن.","Keine Verbindung."]))}},
   syn:synDlg,
   async synon(v,b){const t=$("tok").value.trim(),m=$("symsg");if(!t){m.textContent=T("اول توکن را اینجا بچسبان.","Bitte zuerst das Token einfügen.");return}
     b.disabled=true;m.textContent=T("در حال وصل شدن…","Verbinde…");
@@ -470,5 +494,6 @@ $("dlg").addEventListener("close",()=>{if(run&&!on)play()});
 addEventListener("hashchange",route);
 addEventListener("pagehide",()=>{if(run&&on){tick();if(run)put("att",run.id,run)}});
 $("main").textContent=T("در حال باز کردن دفتر…","Wird geladen…");
-load().then(()=>{if(location.hash==="#run")history.replaceState(null,"","#telc-exams");route();connect();sy=window.nbSync?.({state,merge,ui:syncUI})||null;sy?.start();if(!run)draw(true);window.claude?.use?.("tts").then(t=>tts=t).catch(()=>{})});
+load().then(()=>{if(location.hash==="#run")history.replaceState(null,"","#telc-exams");route();connect();const mg=o=>far=>{const p=merge(far);if(mch)o()?.touch();return p};
+  sy=window.nbSync?.({state,merge:mg(()=>sh),ui:syncUI})||null;sh=window.nbShare?.({state,merge:mg(()=>sy),ui:syncUI})||null;sy?.start();sh?.start();if(!run)draw(true);window.claude?.use?.("tts").then(t=>tts=t).catch(()=>{})});
 }

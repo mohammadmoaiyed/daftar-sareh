@@ -11,12 +11,29 @@ const store=(mode,f)=>new Promise((ok,no)=>{const o=indexedDB.open(DB,1);
 const bin=async p=>{const r=await fetch("data/"+p,{cache:"no-cache"});if(!r.ok)throw Error("net "+r.status);return new Uint8Array(await r.arrayBuffer())};
 const open=async(k,b)=>new Uint8Array(await crypto.subtle.decrypt({name:"AES-GCM",iv:b.slice(0,12)},k,b.slice(12)));
 const clean=s=>s.toLowerCase().replace(/[^a-z0-9]/g,"");
-async function derive(pw,salt,it){
+async function derive(pw,salt,it,use=["decrypt"]){
   const m=await crypto.subtle.importKey("raw",new TextEncoder().encode(clean(pw)),"PBKDF2",false,["deriveKey"]);
-  return crypto.subtle.deriveKey({name:"PBKDF2",hash:"SHA-256",salt,iterations:it},m,{name:"AES-GCM",length:256},false,["decrypt"]);
+  return crypto.subtle.deriveKey({name:"PBKDF2",hash:"SHA-256",salt,iterations:it},m,{name:"AES-GCM",length:256},false,use);
 }
 let ready;
-const key=()=>ready||(ready=unlock());
+const key=()=>ready||(ready=unlock().then(async k=>{await join(k);return k}));
+/* Einladung zum gemeinsamen Heft: #k=… ist mit demselben Passwort verschluesselt */
+const u64=b=>btoa(String.fromCharCode(...b)).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+const n64=s=>Uint8Array.from(atob(s.replace(/-/g,"+").replace(/_/g,"/")),c=>c.charCodeAt(0));
+async function join(k){
+  const l=location.hash.match(/^#k=([\w-]+)$/);if(!l)return;
+  history.replaceState(null,"",location.pathname);
+  try{const v=new TextDecoder().decode(await open(k,n64(l[1])));JSON.parse(v);
+    if(localStorage.getItem(LK+"sh")!==v)localStorage.removeItem(LK+"shb");
+    localStorage.setItem(LK+"sh",v);localStorage.setItem(LK+"shl",l[1])}catch(e){}
+}
+addEventListener("hashchange",e=>{if(/^#k=/.test(location.hash)){e.stopImmediatePropagation();location.reload()}});
+window.nbSeal=async(pw,txt)=>{
+  const [i,s]=await Promise.all([bin("index.bin"),bin("salt.bin")]),k=await derive(pw,s.slice(4),new DataView(s.buffer,0,4).getUint32(0),["encrypt","decrypt"]);
+  try{await open(k,i)}catch(e){return null}
+  const iv=crypto.getRandomValues(new Uint8Array(12)),c=new Uint8Array(await crypto.subtle.encrypt({name:"AES-GCM",iv},k,new TextEncoder().encode(txt))),o=new Uint8Array(12+c.length);
+  o.set(iv);o.set(c,12);return u64(o);
+};
 async function unlock(){
   const el=document.createElement("div");el.id="lock";
   let first=null;

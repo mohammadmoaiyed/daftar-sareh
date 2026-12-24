@@ -12,3 +12,4 @@
 #apb button{min-height:44px;font-size:14px}
 .steps{padding-inline-start:22px;margin:0 0 12px}.steps li{margin:8px 0}
 a.btn{display:inline-flex;align-items:center;min-height:44px;margin-top:6px;padding:6px 16px;border-radius:10px;border:1.5px solid var(--blue);color:var(--blue);text-decoration:none;font-weight:600}
+.opt{border-inline-start:4px solid var(--blue);padding-inline-start:10px;margin:0 0 10px}#shl,.steps bdi{word-break:break-all}
