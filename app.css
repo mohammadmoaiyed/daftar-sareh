@@ -20,9 +20,9 @@ h1{font-size:clamp(28px,8vw,46px);line-height:1.15;margin:0;font-weight:800}
 #sync{margin:2px 0 8px;font-size:13px}
 .ghost{border-color:currentColor;padding:4px 12px;align-self:flex-start}
 .cat{width:clamp(96px,27vw,150px);display:block;flex:none;margin-bottom:0}
-#secs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
-#secs button{border:0;border-radius:12px 12px 0 0;background:#1d1a26;color:#fff;min-height:56px;font-weight:800;font-size:18px;line-height:1.25;padding:6px 4px}
-#secs button small{display:block;font-weight:400;font-size:13px}
+#secs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+#secs button{border:0;border-radius:12px 12px 0 0;background:#1d1a26;color:#fff;min-height:56px;font-weight:800;font-size:clamp(15px,4.4vw,18px);line-height:1.25;padding:6px 2px}
+#secs button small{display:block;font-weight:400;font-size:12px}
 #secs button[aria-current=true]{background:var(--bg);color:var(--ink)}
 #tabs{display:flex;overflow-x:auto;gap:4px;padding:8px max(12px,calc((100% - 860px)/2));border-bottom:1.5px solid var(--ln)}
 #tabs button{flex:1 0 auto;border:0;padding:6px 12px;color:var(--mu)}
@@ -121,3 +121,16 @@ dialog::backdrop{background:#0009}dialog h2{margin-top:0}
 .kl small{display:block;font-size:13px;font-weight:400}
 .kr{display:flex;gap:12px;width:100%;border:0;border-bottom:1px solid var(--ln);border-radius:0;text-align:left;padding:9px 0;align-items:baseline}
 .kr>b{flex:none;width:28px}.kr>span{flex:1}.kr small{display:block;color:var(--mu);font-size:14px}.kr .ka{font-weight:700}.kr .kh{color:var(--blue)}
+
+/* Schreiben */
+.wbar{position:sticky;top:0;z-index:2;background:var(--yel);color:#1d1a26;display:flex;align-items:center;gap:8px;padding:8px 12px;margin:12px 0 8px;border-radius:12px}
+.wbar button{border-color:#1d1a26;padding:4px 12px}
+#wclk{font:700 24px/1 "Atkinson Hyperlegible",monospace;font-variant-numeric:tabular-nums;flex:1;direction:ltr;text-align:start}
+.rb{display:flex;gap:12px;padding:8px 0;border-bottom:1px solid var(--ln)}
+.rb b{flex:none;width:44px;text-align:center;background:var(--yel);color:#1d1a26;border-radius:8px;font-size:20px;line-height:1.3;align-self:start}
+.rb small{display:block;font-size:13px;font-weight:400}
+.item h4{margin:12px 0 0}
+.fb{overflow-wrap:anywhere;margin-top:14px}.fb h4{margin:18px 0 4px;font-size:18px}.fb ul{padding-inline-start:22px;margin:6px 0}.fb li{margin:4px 0}
+#aiout{max-height:55vh;overflow:auto}.nq{color:var(--no)}
+.steps{padding-inline-start:22px;margin:0 0 12px}.steps li{margin:8px 0}
+a.btn{display:inline-flex;align-items:center;min-height:44px;margin-top:6px;padding:6px 16px;border-radius:10px;border:1.5px solid var(--blue);color:var(--blue);text-decoration:none;font-weight:600}

@@ -24,7 +24,7 @@ function fmt(s,gap){
 const fa=s=>`<div dir="auto">${fmt(s).replace(/\[\[(.+?)\]\]/g,'<bdi dir="ltr">$1</bdi>')}</div>`;
 
 /* ---------- Speichern: immer lokal, dazu Cloud wenn vorhanden ---------- */
-const S={att:ls.get(LK+"att",{}),words:ls.get(LK+"words",{})};
+const S={att:ls.get(LK+"att",{}),words:ls.get(LK+"words",{}),txt:ls.get(LK+"txt",{})},KS=["att","words","txt"];
 let dirty=ls.get(LK+"dirty",{}),db=null,uid=null,cloud="local",busy=false,ft,sy=null,sh=null,mch=false;
 /* mt = letzte Aenderung je Eintrag, rip = Zeitpunkt der Loeschung; beides braucht der Abgleich */
 const mt=ls.get(LK+"mt",{}),rip=ls.get(LK+"rip",{});
@@ -33,14 +33,14 @@ const now1=key=>Math.max(Date.now(),(mt[key]||0)+1,(rip[key]||0)+1);
 function put(k,id,o,t){const key=k+"/"+id;S[k][id]=o;mt[key]=t||now1(key);delete rip[key];dirty[key]=1;keep(k);clearTimeout(ft);ft=setTimeout(flush,1200);sy?.touch();sh?.touch()}
 function del(k,id){const key=k+"/"+id;delete S[k][id];rip[key]=now1(key);delete mt[key];dirty[key]=2;keep(k);clearTimeout(ft);ft=setTimeout(flush,300);sy?.touch();sh?.touch()}
 const isO=o=>!!o&&typeof o==="object"&&!Array.isArray(o),own=(o,k)=>isO(o)&&Object.hasOwn(o,k)?o[k]:undefined;
-const good=(k,o)=>isO(o)&&(k==="att"?typeof o.exam==="string"&&isO(o.ans)&&Array.isArray(o.parts):typeof o.w==="string"&&typeof o.fa==="string");
-const IDS=/^[a-z][a-z0-9]{3,}$/,stamp=(k,o,t)=>+t||(k==="att"&&(o.done||o.started))||1;
-const state=()=>({de_nb:1,v:2,att:S.att,words:S.words,mt,rip});
+const good=(k,o)=>isO(o)&&(k==="txt"?typeof o.text==="string"&&typeof o.k==="string":k==="att"?typeof o.exam==="string"&&isO(o.ans)&&Array.isArray(o.parts):typeof o.w==="string"&&typeof o.fa==="string");
+const IDS=/^[a-z][a-z0-9]{3,}$/,stamp=(k,o,t)=>+t||(k!=="words"&&(o.done||o.started))||1;
+const state=()=>({de_nb:1,v:2,att:S.att,words:S.words,txt:S.txt,mt,rip});
 /* Zwei Staende vereinen: je Eintrag gewinnt die juengere Aenderung, nichts wird pauschal ueberschrieben.
    Rueckgabe: hat dieses Geraet etwas, das dem anderen Stand fehlt? */
 function merge(far){
   let push=false,ch=false;const old=Date.now()-180*864e5;
-  for(const k of ["att","words"]){
+  for(const k of KS){
     const F=isO(far[k])?far[k]:{},ids=new Set([...Object.keys(S[k]),...Object.keys(F),...[...Object.keys(rip),...Object.keys(isO(far.rip)?far.rip:{})].filter(x=>x.startsWith(k+"/")).map(x=>x.slice(k.length+1))]);
     for(const id of ids){
       if(!IDS.test(id))continue;
@@ -51,8 +51,8 @@ function merge(far){
       if(ja===jb&&ta===tb)continue;
       if(ta===tb&&run?.id===id)continue; /* nur die Uhr lief weiter */
       if(ta>tb||(ta===tb&&ja>jb)){push=true;continue}
-      if(run?.id===id||(!b&&(card?.k===id||page?.r===id)))continue;
-      if(b){if(k==="att")b.id=id;S[k][id]=b;mt[key]=tb;delete rip[key]}else{delete S[k][id];delete mt[key];rip[key]=tb}
+      if(run?.id===id||(a&&page?.t===id)||(!b&&(card?.k===id||page?.r===id)))continue;
+      if(b){if(k!=="words")b.id=id;S[k][id]=b;mt[key]=tb;delete rip[key]}else{delete S[k][id];delete mt[key];rip[key]=tb}
       if(ja!==jb)ch=true;
     }
     keep(k);
@@ -84,7 +84,7 @@ async function connect(){
     const [d,u]=await Promise.all([claude.use("db"),claude.use("user")]);
     const id=u&&await u.id();if(!d||!id)return;
     db=d;uid=id;
-    for(const k of ["att","words"])col(k).onSnapshot(snap=>{
+    for(const k of KS)col(k).onSnapshot(snap=>{
       const seen={};
       snap.docs.forEach(x=>{seen[x.id]=1;if(!dirty[k+"/"+x.id]&&!(run&&run.id===x.id))S[k][x.id]=clone(x.data())});
       if(!snap.metadata.fromCache){for(const i in S[k])if(!seen[i]&&!dirty[k+"/"+i]&&!(run&&run.id===i))delete S[k][i];cloud="ok"}
@@ -105,11 +105,13 @@ async function say(lines){
 const hush=()=>{try{tts?.stop();window.speechSynthesis?.cancel()}catch(e){}document.querySelectorAll("audio").forEach(a=>a.pause())};
 
 /* ---------- Pruefungen ---------- */
-const SEC={telc:["تلک","telc"],kolleg:["کالج","Kolleg"],testas:["تست اس","TestAS"]};
+const SEC={telc:["تلک","telc"],kolleg:["کالج","Kolleg"],testas:["تست اس","TestAS"],schreiben:["شغایبن","Schreiben"]};
 const E={};let list=[],loadErr=false;
 /* Auf GitHub Pages liefert web/lock.js die entschluesselten Daten ueber nbGet */
 const getJ=window.nbGet||(async p=>(await fetch("data/"+p+".json",{cache:"no-cache"})).json());
+let getW;
 async function load(){
+  getW=getJ("schreiben").then(w=>W=w).catch(()=>{loadErr=true});
   try{
     list=await getJ("index");
     await Promise.all(list.map(async m=>{try{
@@ -117,6 +119,7 @@ async function load(){
       x.qs={};x.parts.forEach(p=>p.groups.forEach(g=>g.questions.forEach(q=>{q.part=p;q.group=g;x.qs[q.id]=q})));E[m.id]=x}catch(e){loadErr=true}}));
     list=list.filter(m=>E[m.id]);
   }catch(e){loadErr=true}
+  await getW;
 }
 const exams=s=>list.map(m=>E[m.id]).filter(x=>x.section===s);
 const typo=q=>q.typo?`<p class="mu" dir="auto">${T("غلط تایپی احتمالی در پی‌دی‌اف","Möglicher Tippfehler im PDF")}: <bdi>${q.typo.map(esc).join("; ")}</bdi></p>`:"";
@@ -145,16 +148,19 @@ function grade(a){
 
 /* ---------- Navigation ---------- */
 const TABS=[["exams","آزمون‌ها","Prüfungen"],["lessons","تدریس","Lektionen"],["key","کلید جواب","Schlüssel"],["words","لغت‌ها","Wörter"],["grammar","گرامر","Grammatik"],["stats","تحلیل","Analyse"]];
+const WT=[["learn","یادگیری","Lernen"],["write","نوشتن و تصحیح","Schreiben"],["models","متن نمونه","Muster"],["words","عبارت‌ها","Redemittel"],["score","معیار نمره","Bewertung"],["plugin","پلاگین","Plugin"]],tabsOf=()=>isW()?WT:TABS;
 let sec="telc",tab="exams",page=null,run=null,card=null,filt="all",wq="";
 const go=h=>{if(location.hash.slice(1)===h)route();else location.hash=h};
 function route(){
   const h=location.hash.slice(1);
   if(h==="run"&&run)return;
   if(run){pause(true);run=null}
-  hush();card=null;page=null;filt="all";
+  hush();wstop();if(page?.t){sy?.touch();sh?.touch()}card=null;page=null;filt="all";
   if(h.startsWith("r-")&&S.att[h.slice(2)]&&E[S.att[h.slice(2)].exam]){page={r:h.slice(2)};sec=E[S.att[page.r].exam].section;tab="stats"}
   else if(h.startsWith("l-")&&E[h.slice(2)]){page={l:h.slice(2)};sec=E[page.l].section;tab="lessons"}
-  else{const [s,t]=h.split("-");if(SEC[s])sec=s;tab=TABS.some(x=>x[0]===t)?t:"exams"}
+  else if(W&&h.startsWith("w-")&&W.lessons.some(l=>l.id===h.slice(2))){page={w:h.slice(2)};sec="schreiben";tab="learn"}
+  else if(W&&h.startsWith("t-")&&S.txt[h.slice(2)]?.k==="e"){page={t:h.slice(2)};sec="schreiben";tab="write"}
+  else{const [s,t]=h.split("-");if(SEC[s])sec=s;tab=tabsOf().some(x=>x[0]===t)?t:tabsOf()[0][0]}
   draw();
 }
 function draw(quiet){
@@ -162,10 +168,10 @@ function draw(quiet){
   document.body.classList.toggle("run",!!run);
   if(run)return;
   $("h1").textContent=T("دفتر درسی ساره","Sarehs Lernheft");$("lang").textContent=T("Deutsch","فارسی");syncUI();
-  $("secs").innerHTML=Object.keys(SEC).map(k=>{const n=exams(k).length;return `<button data-a="sec" data-v="${k}" aria-current="${k===sec}">${T(...SEC[k])}<small>${n?num(n)+T(" آزمون",n>1?" Prüfungen":" Prüfung"):T("خالی","leer")}</small></button>`}).join("");
-  $("tabs").innerHTML=TABS.map(t=>`<button data-a="tab" data-v="${t[0]}" aria-current="${t[0]===tab}">${T(t[1],t[2])}</button>`).join("");
-  $("main").innerHTML=page?.r?vResult(page.r):page?.l?vLesson(page.l):card?vCard():({exams:vExams,key:vKey,lessons:vLessons,words:vWords,grammar:vGrammar,stats:vStats}[tab])();
-  if(!quiet)scrollTo(0,0);
+  $("secs").innerHTML=Object.keys(SEC).map(k=>{const n=exams(k).length;return `<button data-a="sec" data-v="${k}" aria-current="${k===sec}">${T(...SEC[k])}<small>${k==="schreiben"?T("آموزش","Training"):n?num(n)+T(" آزمون",n>1?" Prüfungen":" Prüfung"):T("خالی","leer")}</small></button>`}).join("");
+  $("tabs").innerHTML=tabsOf().map(t=>`<button data-a="tab" data-v="${t[0]}" aria-current="${t[0]===tab}">${T(t[1],t[2])}</button>`).join("");
+  $("main").innerHTML=page?.r?vResult(page.r):page?.l?vLesson(page.l):card?vCard():isW()?(!W?empty():page?.w?vWLesson(page.w):page?.t&&S.txt[page.t]?vText(page.t):({learn:vLearn,write:vWrite,models:vModels,words:vWords,score:vRubric,plugin:vPlug}[tab])()):({exams:vExams,key:vKey,lessons:vLessons,words:vWords,grammar:vGrammar,stats:vStats}[tab])();
+  if(!quiet){$("tabs").querySelector("[aria-current=true]")?.scrollIntoView({block:"nearest",inline:"center"});scrollTo(0,0)}
 }
 const empty=()=>`<div class="empty"><h2>${T("هنوز آزمونی در بخش «"+SEC[sec][0]+"» نیست","Noch keine Prüfung im Bereich "+SEC[sec][1])}</h2><p>${loadErr?T("بعضی فایل‌ها باز نشدند. اینترنت را چک کن و صفحه را دوباره باز کن.","Einige Dateien konnten nicht geladen werden. Bitte Seite neu öffnen."):T("پی‌دی‌اف را در چت بفرست تا سوال‌هایش اینجا به آزمون تستی تبدیل شود.","Schick das PDF im Chat, dann erscheinen die Aufgaben hier als Prüfung.")}</p></div>`;
 const minOf=x=>x.parts.reduce((s,p)=>s+(p.min||0),0);
@@ -362,13 +368,14 @@ function vKey(){
 const DAY=864e5;
 function allWords(){
   const m={};exams(sec).forEach(x=>Object.values(x.qs).forEach(q=>(q.vocab||[]).forEach(w=>{const k=WK(w.w);if(!m[k])m[k]=Object.assign({x:x.id},w)})));
+  if(isW())W.phrases.forEach(g=>g.w.forEach(w=>m[WK(w.w)]=Object.assign({g:g.t},w)));
   for(const k in S.words)if(S.words[k].sec===sec&&!m[k])m[k]=S.words[k];return m}
 const due=()=>Object.entries(S.words).filter(([,w])=>w.sec===sec&&w.due<=Date.now()).sort((a,b)=>a[1].due-b[1].due).map(e=>e[0]);
 const mine=w=>({w:w.w,fa:w.fa||"",ex:w.ex||"",sec,iv:0,ef:2.5,due:Date.now(),n:0,ok:0});
-function wlist(){const f=wq.trim().toLowerCase(),L=Object.values(allWords()).filter(w=>!f||(w.w+" "+w.fa).toLowerCase().includes(f)).sort((a,b)=>a.w.replace(/^(der|die|das) /,"").localeCompare(b.w.replace(/^(der|die|das) /,""),"de"));return L.map(w=>wrow(w,w.x)).join("")||`<p class="mu">${T("لغتی پیدا نشد.","Keine Wörter gefunden.")}</p>`}
+function wlist(){const f=wq.trim().toLowerCase(),L=Object.values(allWords()).filter(w=>!f||(w.w+" "+w.fa).toLowerCase().includes(f)).sort((a,b)=>a.w.replace(/^(der|die|das) /,"").localeCompare(b.w.replace(/^(der|die|das) /,""),"de"));if(isW()&&!f){const own_=L.filter(w=>!w.g);return W.phrases.map(g=>`<details><summary>${esc(g.t)}</summary>${g.w.map(w=>wrow(w)).join("")}</details>`).join("")+(own_.length?`<h3>${T("لغت‌های خودم","Eigene Wörter")}</h3>${own_.map(w=>wrow(w)).join("")}`:"")}return L.map(w=>wrow(w,w.x)).join("")||`<p class="mu">${T("لغتی پیدا نشد.","Keine Wörter gefunden.")}</p>`}
 function vWords(){
   const n=due().length,tot=Object.values(S.words).filter(w=>w.sec===sec).length,d=ls.get(LK+"draft",{});
-  return `<h2>${n?T(num(n)+" لغت آماده مرور است",n+" Wörter sind fällig"):tot?T("مرور امروز تمام است","Für heute fertig"):T("لغت‌ها","Wörter")}</h2><p class="mu">${T(num(tot)+" لغت در مرور تو هست. دکمه «به مرور» هر لغت را به کارت‌ها اضافه می‌کند.",tot+" Wörter in deinen Karten.")}</p><div class="row"><button class="pri" data-a="rev" ${n?"":"disabled"}>${T("شروع مرور","Wiederholen")}</button></div>
+  return `<h2>${n?T(num(n)+" لغت آماده مرور است",n+" Wörter sind fällig"):tot?T("مرور امروز تمام است","Für heute fertig"):isW()?T("عبارت‌های آماده","Redemittel"):T("لغت‌ها","Wörter")}</h2><p class="mu">${T(num(tot)+" لغت در مرور تو هست. دکمه «به مرور» هر لغت را به کارت‌ها اضافه می‌کند.",tot+" Wörter in deinen Karten.")}</p><div class="row"><button class="pri" data-a="rev" ${n?"":"disabled"}>${T("شروع مرور","Wiederholen")}</button></div>
   <details><summary>${T("افزودن لغت خودم","Eigenes Wort hinzufügen")}</summary><label for="nw">${T("لغت آلمانی با آرتیکل","Deutsches Wort mit Artikel")}</label><input id="nw" class="de" data-dr="w" value="${esc(d.w)}" autocapitalize="off"><label for="nf">${T("معنی فارسی","Persische Bedeutung")}</label><input id="nf" data-dr="fa" dir="auto" value="${esc(d.fa)}"><label for="ne">${T("جمله مثال","Beispielsatz")}</label><input id="ne" class="de" data-dr="ex" value="${esc(d.ex)}"><div class="row"><button class="pri" data-a="wnew">${T("ذخیره","Speichern")}</button></div></details>
   <input id="wq" type="search" placeholder="${T("جستجوی لغت","Wort suchen")}" aria-label="${T("جستجوی لغت","Wort suchen")}" value="${esc(wq)}" style="margin-top:12px"><div id="wl">${wlist()}</div>`;
 }
@@ -424,14 +431,137 @@ function synDlg(){
 /* Sicherung zurueckholen: fehlende Eintraege kommen dazu, bei gleichen gewinnt der neuere */
 function restore(txt){
   try{const o=JSON.parse(txt);if(!o||!o.de_nb)throw 0;let n=0;
-    for(const k of ["att","words"])for(const i of Object.keys(isO(o[k])?o[k]:{})){const x=o[k][i],key=k+"/"+i,a=own(S[k],i),t=+own(o.mt,key)||0;if(!IDS.test(i)||!good(k,x)||run?.id===i)continue;if(k==="att")x.id=i;
+    for(const k of KS)for(const i of Object.keys(isO(o[k])?o[k]:{})){const x=o[k][i],key=k+"/"+i,a=own(S[k],i),t=+own(o.mt,key)||0;if(!IDS.test(i)||!good(k,x)||run?.id===i)continue;if(k!=="words")x.id=i;
       if(!a){put(k,i,x);n++}else if(t>stamp(k,a,mt[key])){put(k,i,x,t);n++}}
     $("dlg").close();draw(true);toast(n?T(num(n)+" مورد برگشت",n+" Einträge übernommen"):T("همه‌چیز از قبل اینجا بود","Alles war schon vorhanden"));
   }catch(e){toast(T("این پشتیبان درست نیست","Ungültige Sicherung"))}}
+/* ---------- Schreiben ---------- */
+let W=null,smp=null,wt=null,mcs={},aiAb=null;
+const isW=()=>sec==="schreiben",PT={A:12,B:8,C:4,D:0};
+const dev=ls.get(LK+"dev")||(()=>{const d=Math.random().toString(36).slice(2,8).padEnd(6,"0");ls.set(LK+"dev",d);return d})();
+const xid=l=>"x"+l+"d"+dev,essays=()=>Object.values(S.txt).filter(t=>t.k==="e").sort((a,b)=>b.started-a.started);
+const bands=n=>["1","2","3","4"].map(i=>n?.[i]).map(x=>x in PT?x:null);
+function wsum(n){const b=bands(n);if(b.every(Boolean))return {p:b.reduce((s,x)=>s+PT[x],0),m:48};if(!b[0]&&b.slice(1).every(Boolean))return {p:b.slice(1).reduce((s,x)=>s+PT[x],0),m:36};return null}
+const topicOf=t=>W.topics.find(x=>x.id===t.tp);
+const ttl=t=>topicOf(t)?.title||(t.task||"").trim().split("\n")[0].slice(0,60)||T("موضوع خودم","Eigenes Thema");
+const de=s=>`<bdi dir="ltr">${s}</bdi>`;
+/* Antwort der KI: kleines Markdown, alles vorher maskiert */
+function md(s){
+  const inl=x=>esc(x).replace(/\*\*(.+?)\*\*/g,"<b>$1</b>").replace(/`([^`]+)`/g,'<bdi dir="ltr">$1</bdi>').replace(/(^|[^*])\*([^*\s][^*]*)\*/g,"$1<i>$2</i>"),out=[];let li=[];
+  const end=()=>{if(li.length)out.push(`<ul dir="auto">${li.map(x=>`<li dir="auto">${x}</li>`).join("")}</ul>`);li=[]};
+  String(s||"").split("\n").forEach(l=>{let m;l=l.trim();
+    if(m=l.match(/^(?:[-*•]|\d+[.)])\s+(.*)/))return li.push(inl(m[1]));
+    end();if(!l||/^([-*_]\s*){3,}$/.test(l)||/^\|?[\s:|-]+\|[\s:|-]*$/.test(l))return;
+    if(m=l.match(/^#{1,6}\s+(.*)/))return out.push(`<h4 dir="auto">${inl(m[1])}</h4>`);
+    if(l[0]==="|")l=l.replace(/^\||\|$/g,"").split("|").map(c=>c.trim()).join(" · ");
+    out.push(`<p dir="auto">${inl(l.replace(/^>\s?/,""))}</p>`)});end();return out.join("");
+}
+const NRE=/^.*NOTEN\s*:\s*I\s*=\s*([A-D–-])\s*[;,|]?\s*II\s*=\s*([A-D–-])\s*[;,|]?\s*III\s*=\s*([A-D–-])\s*[;,|]?\s*IV\s*=\s*([A-D–-]).*$/im;
+const plain=s=>String(s||"").replace(/\r/g,"").trim();
+function readNotes(s){const m=s.replace(/[*`_\\]/g,"").match(NRE);if(!m)return null;const n={};[1,2,3,4].forEach(i=>{const b=m[i].toUpperCase();if(b in PT)n[i]=b});return n}
+const noNotes=s=>s.split("\n").filter(l=>!NRE.test(l.replace(/[*`_\\]/g,""))).join("\n");
+/* Auftrag an die KI = Plugin im Wortlaut + aktuelle Angaben */
+function prompt(kind,t,l){
+  const box=(n,x)=>`<${n}>\n${x||"-"}\n</${n}>`,h=W.skill.replace(/^---[\s\S]*?\n---\n/,"").trim()+"\n\n---\n\n",task=t&&(topicOf(t)?.text||t.task||"");
+  if(kind==="grade"){const p=t.prev&&S.txt[t.prev];return h+`The learner chose route 2: correct and grade. Everything needed is below, so start right away and do not offer the menu. The word count of the learner's text was measured by a program: ${wc(t.text)} words. Explain in Persian.\n\n`+box("exam_task",task.trim()||"The task was not supplied. Follow the rule for a missing task.")+"\n\n"+box("learner_text",t.text)+(p&&p.text?"\n\nThis is a revised version. Compare it with the earlier one.\n\n"+box("earlier_version",p.text)+(p.n?"\nEarlier bands: "+bands(p.n).map((b,i)=>["I","II","III","IV"][i]+"="+(b||"-")).join("; "):""):"")+`\n\nAfter all feedback, end with exactly one line in this format, so that the learner's notebook can read the bands (use - for a criterion you could not assess):\nNOTEN: I=B; II=C; III=B; IV=B`}
+  if(kind==="model")return h+`The learner chose route 3: write a model essay for this task now.\n\n`+box("exam_task",task);
+  if(kind==="teach")return h+`The learner chose route 1: learn to write, step by step, using this task. Start teaching now in Persian with one small step.\n\n`+box("exam_task",task);
+  return h+`The learner did a small writing exercise. This is route 1, not an essay: give short coaching in Persian without a score. Name one success and one next improvement, correct real mistakes with a simple reason, then invite a retry.\n\n`+box("exercise",l.task.q)+"\n\n"+box("learner_text",t.text);
+}
+/* Einfache Pruefung ohne KI: nur zaehlen, nicht bewerten */
+const LINK=["außerdem","zudem","darüber hinaus","daher","deshalb","deswegen","folglich","somit","dennoch","trotzdem","jedoch","allerdings","hingegen","dagegen","während","obwohl","sofern","falls","weil","da","denn","sodass","damit","indem","zwar","einerseits","andererseits","zunächst","insgesamt","zusammenfassend","beispielsweise"];
+function quick(s){
+  const x=plain(s),w=wc(x),low=" "+x.toLowerCase().replace(/[^\p{L}\s]/gu," ").replace(/\s+/g," ")+" ",o=[],P=x.split(/\n\s*\n|\n/).filter(p=>p.trim()),sn=x.match(/[^.!?]+[.!?]+/g)||[];
+  o.push([w>=350,w>=350?T(`${num(w)} کلمه. به هدف ۳۵۰ رسیدی.`,`${w} Wörter, Ziel erreicht.`):T(`${num(w)} کلمه. تا ۳۵۰ هنوز ${num(350-w)} کلمه مانده. یک دلیل را با مثال بازتر کن.`,`${w} Wörter, es fehlen ${350-w}.`)]);
+  o.push([P.length>=4,T(`${num(P.length)} بند داری.`+(P.length<4?" برای هر فکر اصلی یک بند جدا باز کن.":""),`${P.length} Absätze.`)]);
+  const L=LINK.filter(l=>low.includes(" "+l+" "));o.push([L.length>=6,T(`${num(L.length)} کلمه ربط مختلف پیدا شد`,`${L.length} verschiedene Verknüpfungen`)+(L.length?": "+de(L.join(", ")):".")]);
+  const c={};low.trim().split(" ").forEach(z=>{if(z.length>6)c[z]=(c[z]||0)+1});const R=Object.entries(c).filter(z=>z[1]>4).sort((a,b)=>b[1]-a[1]).slice(0,5);
+  if(R.length)o.push([false,T("این کلمه‌ها زیاد تکرار شده‌اند","Häufig wiederholt")+": "+de(R.map(z=>esc(z[0])+" ("+z[1]+")").join(", "))]);
+  const f={};sn.forEach(z=>{const a=z.trim().split(/\s+/)[0];if(a)f[a]=(f[a]||0)+1});const F=Object.entries(f).filter(z=>z[1]>3);if(F.length)o.push([false,T("جمله‌های زیادی با این شروع می‌شوند","Viele Sätze beginnen mit")+": "+de(F.map(z=>esc(z[0])+" ("+z[1]+")").join(", "))]);
+  const k=sn.filter(z=>/^[a-zäöü]/.test(z.trim())).length;if(k)o.push([false,T(`${num(k)} جمله با حرف کوچک شروع شده.`,`${k} Sätze beginnen klein.`)]);
+  const m=(x.match(/[^,\s]+\s+(dass|weil|obwohl|sodass)\s/g)||[]).filter(z=>!/[,.!?:;–(]\s+\S+\s$/.test(z)&&!/(^|\s)(ohne|als|so|und|oder|auch|nur|gerade|besonders|vor allem|statt|außer)\s+\S+\s$/i.test(z)).length;if(m)o.push([false,T(`${num(m)} بار قبل از ${de("dass, weil, obwohl, sodass")} ویرگول نیست. نگاهشان کن، شاید لازم باشد.`,`${m}-mal fehlt vielleicht ein Komma vor dass, weil, obwohl, sodass.`)]);
+  return o;
+}
+function vLearn(){
+  return `<h2>${T("شغایبن را قدم‌به‌قدم یاد بگیر","Schreiben Schritt für Schritt")}</h2><p class="mu">${T("هر درس توضیح، مثال، چند سوال کوتاه و یک تمرین نوشتن دارد.","Jede Lektion hat Erklärung, Beispiele, Fragen und eine Schreibübung.")}</p>`+W.lessons.map((l,i)=>`<section class="item"><h3>${num(i+1)}. ${esc(l.title)}</h3><div class="row"><button class="${i?"":"pri"}" data-a="wles" data-v="${l.id}">${T("باز کردن درس","Öffnen")}</button>${S.txt[xid(l.id)]?.text?`<span class="tag">${T("تمرینش را نوشته‌ای","Übung geschrieben")}</span>`:""}</div></section>`).join("");
+}
+const wmc=(l,i)=>{const m=l.mc[i],v=mcs[l.id+i];return `<div class="q" id="mc-${l.id}-${i}"><div class="qh"><span class="n">${num(i+1)}</span><div class="t">${fa(m.q)}</div></div><div class="ops">${m.o.map((o,k)=>`<button class="op ${v==null?"":k===m.r?"ok":k===v?"no":""}" dir="${/[\u0600-\u06ff]/.test(o)?"rtl":"ltr"}" style="text-align:start" data-a="wmc" data-l="${l.id}" data-i="${i}" data-v="${k}"><span dir="auto">${fa(o).replace(/<\/?(div|p)[^>]*>/g,"")}</span></button>`).join("")}</div>${v==null?"":`<p class="ver ${v===m.r?"ok":"no"}">${v===m.r?T("درست","Richtig"):T("نه، جواب سبز درست است","Nein, die grüne Antwort stimmt")}</p>${fa(m.why)}`}</div>`};
+function vWLesson(id){
+  const i=W.lessons.findIndex(l=>l.id===id),l=W.lessons[i],n=W.lessons[i+1],x=S.txt[xid(id)],oth=Object.values(S.txt).filter(t=>t.k==="x"&&t.l===id&&t.id!==xid(id)&&t.text);
+  return `<div class="row"><button data-a="tab" data-v="learn">${T("همه درس‌ها","Alle Lektionen")}</button></div><h2>${num(i+1)}. ${esc(l.title)}</h2>${fa(l.body)}
+  ${(l.ex||[]).map(e=>`<div class="txt"><div class="de">${esc(e[0])}</div><div class="mu" dir="auto">${esc(e[1])}</div></div>`).join("")}
+  <h3>${T("خودت را امتحان کن","Teste dich")}</h3>${l.mc.map((m,k)=>wmc(l,k)).join("")}
+  ${l.task?`<h3>${T("حالا تو بنویس","Jetzt du")}</h3>${fa(l.task.q)}<textarea class="de" lang="de" rows="7" spellcheck="false" data-wx="${id}" aria-label="${T("جواب تمرین","Antwort")}">${esc(x?.text)}</textarea>
+  <div class="row"><button class="pri" data-a="wai" data-k="ex" data-v="${id}">${T("تمرینم را تصحیح کن","Übung korrigieren")}</button></div><details><summary>${T("نمونه جواب خوب","Musterlösung")}</summary><div class="txt de">${fmt(l.task.model)}</div>${fa(l.task.tip)}</details>
+  ${x?.fb?`<details open><summary>${T("بازخورد","Rückmeldung")}</summary>${md(x.fb)}</details>`:""}${oth.length?`<details><summary>${T("جواب‌های دیگر در دفتر مشترک","Andere Antworten")}</summary>${oth.map(o=>`<div class="txt de">${fmt(o.text)}</div>`).join("")}</details>`:""}`:""}
+  <div class="row">${n?`<button data-a="wles" data-v="${n.id}">${T("درس بعدی","Nächste Lektion")}: ${esc(n.title)}</button>`:`<button class="pri" data-a="tab" data-v="write">${T("رفتن به نوشتن","Zum Schreiben")}</button>`}</div>`;
+}
+const wscore=n=>{const s=wsum(n);return s?`${num(s.p)} ${T("از","von")} ${num(s.m)}`:""};
+function vWrite(){
+  const L=essays(),sc=L.filter(t=>wsum(t.n)?.m===48);
+  const av=[1,2,3,4].map(i=>{const v=L.map(t=>t.n?.[i]).filter(b=>b in PT);return v.length?v.reduce((s,b)=>s+PT[b],0)/v.length:null});
+  return `<h2>${T("بنویس و تصحیح کن","Schreiben und korrigieren")}</h2><div class="row"><button class="pri" data-a="wsim">${T("شبیه‌سازی آزمون: دو موضوع، ۷۰ دقیقه","Simulation: zwei Themen, 70 Minuten")}</button><button data-a="wnewt" data-v="">${T("متن یا موضوع خودم","Eigenes Thema")}</button></div>
+  ${L.length?`<h3>${T("متن‌های من","Meine Texte")}</h3>${L.map(t=>`<div class="w"><div><bdi><b>${esc(ttl(t))}</b></bdi><br><span class="mu">${day(t.started)}، ${num(wc(t.text))} ${T("کلمه","Wörter")}</span></div>${wsum(t.n)?`<b>${wscore(t.n)}</b>`:""}<button data-a="wopen" data-v="${t.id}">${T("باز کردن","Öffnen")}</button></div>`).join("")}`:""}
+  ${av.some(x=>x!=null)?`<h3>${T("میانگین هر معیار","Durchschnitt pro Kriterium")}</h3>${sc.length?`<p>${T("بهترین نمره تمرینی","Bestes Übungsergebnis")}: <b>${num(Math.max(...sc.map(t=>wsum(t.n).p)))} ${T("از ۴۸","von 48")}</b></p>`:""}${W.rubric.map((r,i)=>av[i]==null?"":`<div class="br"><span>${T(r.fa,r.de)}</span><span>${num(r1(av[i]))} ${T("از ۱۲","von 12")}</span><i><b style="width:${av[i]/12*100}%"></b></i></div>`).join("")}`:""}
+  <h3>${T("موضوع‌ها","Themen")}</h3><p class="mu">${T("این موضوع‌ها را خودم به سبک آزمون نوشته‌ام و سوال رسمی telc نیستند.","Eigene Übungsthemen, keine offiziellen telc-Aufgaben.")}</p>${W.topics.map(t=>`<details><summary>${de(esc(t.title))}</summary><div class="txt de">${fmt(t.text)}</div><div class="row"><button class="pri" data-a="wnewt" data-v="${t.id}">${T("شروع نوشتن","Schreiben")}</button><button data-a="wai" data-k="teach" data-t="${t.id}">${T("با هم قدم‌به‌قدم بنویسیم","Schritt für Schritt lernen")}</button></div></details>`).join("")}`;
+}
+const wclk=t=>t.lim?mmss(Math.ceil(t.left)):mmss(t.used||0);
+function vText(id){
+  const t=S.txt[id],tp=topicOf(t),s=wsum(t.n),on_=wt?.id===id;
+  return `<div class="row"><button data-a="tab" data-v="write">${T("همه متن‌ها","Alle Texte")}</button><button data-a="wdel" data-v="${id}">${T("حذف این متن","Text löschen")}</button></div>
+  <h2>${de(esc(ttl(t)))}</h2>${tp?`<details ${t.fb?"":"open"}><summary>${T("صورت سوال","Aufgabe")}</summary><div class="txt de">${fmt(tp.text)}</div></details>`:`<label for="wtask">${T("صورت سوال یا موضوع. اگر داری، کامل بنویس، چون معیار اول بدون آن نمره نمی‌گیرد.","Aufgabe oder Thema. Ohne Aufgabe gibt es keine Punkte für Kriterium 1.")}</label><textarea id="wtask" class="de" rows="4" data-wt="task">${esc(t.task)}</textarea>`}
+  ${tp&&!(t.sim&&!t.fb)?`<details><summary>${T("ایده می‌خواهم","Ideen")}</summary><div class="de"><b>pro</b><ul>${tp.pro.map(x=>`<li>${esc(x)}</li>`).join("")}</ul><b>contra</b><ul>${tp.con.map(x=>`<li>${esc(x)}</li>`).join("")}</ul></div></details>`:""}
+  <div class="wbar"><span id="wclk" role="timer">${wclk(t)}</span><button data-a="wplay">${on_?T("نگه دار","Pause"):T("شروع زمان","Zeit starten")}</button><button data-a="wtime">${T("تنظیم زمان","Zeit ändern")}</button></div>
+  <textarea class="de" lang="de" rows="18" spellcheck="false" autocapitalize="sentences" data-wt="text" aria-label="${T("متن تو","Dein Text")}" placeholder="Hier schreiben …">${esc(t.text)}</textarea><p id="wwc" class="mu">${wcl(t.text)}</p>
+  <div class="row"><button class="pri" data-a="wai" data-k="grade" data-v="${id}">${T("تصحیح کن و نمره بده","Korrigieren und bewerten")}</button><button data-a="wquick">${T("چک سریع","Schnellprüfung")}</button></div><div id="wq1"></div>
+  ${t.fb||t.n?`<h2 style="margin-top:26px">${T("نتیجه تصحیح","Ergebnis")}</h2>${s?`<div class="score"><span class="big">${num(s.p)}</span><div><b>${T("از","von")} ${num(s.m)}</b><br>${s.m===48?T("نمره تخمینی تمرینی","geschätzte Übungspunkte"):T("نمره موقت معیارهای ۲ تا ۴، چون صورت سوال نبود","vorläufig, nur Kriterien II bis IV")}</div></div>`:""}`:`<h3>${T("نمره‌ها","Punkte")}</h3><p class="mu">${T("بعد از تصحیح، این قسمت خودش پر می‌شود. دستی هم می‌توانی عوضش کنی.","Wird nach der Korrektur ausgefüllt, lässt sich auch von Hand ändern.")}</p>`}
+  ${W.rubric.map((r,i)=>`<div class="pt"><label for="wn${i+1}"><span>${T(r.fa,r.de)}<br><small class="mu">${de(r.de)}</small></span></label><select id="wn${i+1}" data-wn="${i+1}" style="width:130px"><option value="">–</option>${Object.keys(PT).map(b=>`<option value="${b}" ${t.n?.[i+1]===b?"selected":""}>${b} (${PT[b]})</option>`).join("")}</select></div>`).join("")}
+  ${t.fb?`<div class="fb">${md(t.fb)}</div>`:""}
+  <div class="row">${t.fb?`<button class="pri" data-a="wnext" data-v="${id}">${T("نوشتن نسخه بهتر همین متن","Verbesserte Fassung schreiben")}</button>`:""}<button data-a="wai" data-k="model" data-v="${id}">${T("متن نمونه برای این موضوع","Mustertext zu diesem Thema")}</button></div>${t.mod?`<details open><summary>${T("نمونه پیشنهادی","Mustertext")}</summary>${md(t.mod)}</details>`:""}`;
+}
+const wcl=s=>{const n=wc(s);return T(`${num(n)} کلمه. هدف: حداقل ${num(350)}`,`${n} Wörter, Ziel: mindestens 350`)};
+function vModels(){return `<h2>${T("متن‌های نمونه","Mustertexte")}</h2><p class="mu">${T("این متن‌ها را خودم نوشته‌ام و از آزمون رسمی نیستند. زیر هر بند توضیح داده‌ام چرا این‌طور نوشته شده. حفظشان نکن، ساختارشان را یاد بگیر.","Selbst geschriebene Beispiele mit Erklärung zu jedem Absatz.")}</p>${W.models.map((m,i)=>{const t=W.topics.find(x=>x.id===m.topic);return `<details ${i?"":"open"}><summary>${de(esc(t.title))} <span class="mu">${num(m.wc)} ${T("کلمه","Wörter")}</span></summary><details><summary>${T("صورت سوال","Aufgabe")}</summary><div class="txt de">${fmt(t.text)}</div></details>${m.p.map(p=>`<div class="txt de">${esc(p[0])}</div>${fa(p[1])}`).join("")}</details>`}).join("")}`}
+function vRubric(){return `<h2>${T("متنت چطور نمره می‌گیرد؟","So wird bewertet")}</h2><p>${T("چهار معیار جدا، هر کدام با یکی از چهار پله. پله A یعنی ۱۲ امتیاز، پله B یعنی ۸، پله C یعنی ۴ و پله D یعنی صفر. نمره بین این‌ها وجود ندارد و جمعش حداکثر ۴۸ است.","Vier Kriterien, je A = 12, B = 8, C = 4, D = 0, zusammen höchstens 48.")}</p>${W.rubric.map((r,i)=>`<section class="item"><h3>${num(i+1)}. ${r.fa} <span class="mu">${de(r.de)}</span></h3>${fa(r.look)}${r.b.map((b,k)=>`<div class="rb"><b>${"ABCD"[k]}<small>${num([12,8,4,0][k])}</small></b><span>${esc(b)}</span></div>`).join("")}<h4>${T("برای یک پله بالاتر","Eine Stufe höher")}</h4>${fa(r.up)}</section>`).join("")}
+  <h3>${T("دو قانون مهم","Zwei Regeln")}</h3>${fa(`**موضوع اشتباه:** اگر متن کاملاً بی‌ربط به هر دو موضوع باشد، هر چهار معیار D می‌شود و نمره صفر است.\n\n**فقط حروف بزرگ یا کوچک:** اگر کل متن این‌طور باشد، درستی زبان یک پله پایین می‌آید.`)}
+  <h3>${T("دو نمونه واقعی از راهنمای telc","Zwei bewertete Beispiele")}</h3>${fa(`**۲۸ از ۴۸ (B، C، B، B):** متنی درباره کار گروهی در سمینار که استدلالش معلوم بود، ولی حتی در جمله‌های ساده خطا داشت.\n\n**۱۶ از ۴۸ (C، C، C، C):** متن ۲۶۲ کلمه‌ای که به جای سمینار درباره محل کار بود، با زبان محدود و ربط‌های نامعلوم.`)}`}
+function vPlug(){return `<h2>${T("متن اصلی پلاگین","Das Original-Plugin")}</h2><p dir="auto">${T("اینجا متن کامل پلاگین نسخه ۲.۰.۸ بدون هیچ تغییری هست. دکمه «تصحیح کن» همین متن را همراه متن تو می‌فرستد.","Der unveränderte Text des Plugins 2.0.8.")}</p><div class="row"><button class="pri" data-a="wcopy">${T("کپی متن پلاگین","Plugin-Text kopieren")}</button></div><div class="txt" dir="auto">${fmt(W.about.post)}</div><details><summary>${T("دیدن متن کامل","Ganzen Text zeigen")}</summary><div class="txt de" style="white-space:pre-wrap">${esc(W.skill)}</div></details>`}
+/* Uhr fuer den Text */
+function wstop(){if(!wt)return;const id=wt.id;clearInterval(wt.iv);wt=null;if(S.txt[id])put("txt",id,S.txt[id])}
+function wstart(id){wstop();wt={id,last:Date.now(),sv:Date.now()};wt.iv=setInterval(()=>{const t=S.txt[id],n=Date.now(),d=(n-wt.last)/1000;wt.last=n;if(!t)return wstop();t.used=(t.used||0)+d;
+  if(t.lim){const was=t.left;t.left=Math.max(0,was-d);if(was>0&&!t.left){wstop();toast(T("وقت تمام شد. متنت ذخیره است و می‌توانی تمامش کنی.","Die Zeit ist um. Dein Text ist gespeichert."));if(!$("dlg").open)draw(true);return}}
+  if(n-wt.sv>5000){wt.sv=n;keep("txt")}const c=$("wclk");if(c)c.textContent=wclk(t)},500)}
+function wnew(tp,o){const id="t"+Date.now().toString(36);put("txt",id,{id,k:"e",tp:tp||"",task:"",text:"",used:0,lim:70,left:4200,started:Date.now(),...o});go("t-"+id);return id}
+/* KI: in Claude direkt, sonst kopieren und Antwort einfuegen */
+function aiT(kind,v){if(kind==="ex")return S.txt[xid(v)];return S.txt[v]}
+function aiSave(kind,v,s){
+  s=plain(s);const id=kind==="ex"?xid(v):v,t=clone(S.txt[id]);
+  if(kind==="model")t.mod=s;else{t.fb=noNotes(s).trim();if(kind==="grade"){const n=readNotes(s);if(n)t.n=n;else delete t.n}}
+  put("txt",id,t);if(kind==="grade"&&!t.n)toast(T("جواب ذخیره شد، ولی نمره‌ها را پیدا نکردم. خودت از لیست انتخابشان کن.","Gespeichert. Bitte Stufen selbst wählen."));
+}
+async function aiRun(kind,v,b){
+  const l=W.lessons.find(x=>x.id===v),t=kind==="teach"?{tp:b.dataset.t}:aiT(kind,v);
+  if((kind==="grade"||kind==="ex")&&wc(t?.text)<5){toast(T("اول متنت را بنویس","Bitte zuerst schreiben"));return}
+  if(kind==="model"&&!topicOf(t)&&!t.task.trim()){toast(T("اول موضوع را بنویس","Bitte zuerst das Thema eingeben"));return}
+  wstop();const p=prompt(kind,t,l);
+  if(smp&&kind!=="teach"){
+    const ab=aiAb=new AbortController();dlg(`<h2>${T("در حال نوشتن جواب…","Antwort entsteht…")}</h2><div id="aiout" class="fb" aria-live="off"></div><div class="row"><button data-a="aistop">${T("لغو","Abbrechen")}</button></div>`);
+    try{const r=await smp(p,{modelTier:"complex",signal:ab.signal,onText:({text})=>{const o=$("aiout");if(o)o.innerHTML=md(noNotes(text))}});if(ab.signal.aborted)return;if(r.truncated)throw Error("cut");aiSave(kind,v,r.text);$("dlg").close();draw(true)}
+    catch(e){if(ab.signal.aborted)return;if(e.code==="not_granted"){smp=null;aiCopy(kind,v,p);return}dlg(`<h2>${T("تصحیح انجام نشد","Hat nicht geklappt")}</h2><p>${e.code==="rate_limited"?T("سهمیه Claude فعلاً تمام شده. کمی بعد دوباره بزن.","Limit erreicht, bitte später erneut."):T("متنت ذخیره است. دوباره امتحان کن یا راه کپی را بزن.","Dein Text ist gespeichert.")}</p><div class="row"><button class="pri" data-a="aicopy">${T("راه کپی","Kopieren")}</button><button data-a="close">${T("بستن","Schließen")}</button></div>`);ai={kind,v,p}}
+    return}
+  aiCopy(kind,v,p);
+}
+let ai=null;
+function aiCopy(kind,v,p){ai={kind,v,p};const back=kind!=="teach";
+  dlg(`<h2>${{grade:T("تصحیح رایگان با ChatGPT یا Claude","Kostenlos korrigieren"),ex:T("تصحیح تمرین","Übung korrigieren"),model:T("گرفتن متن نمونه","Mustertext"),teach:T("یادگیری قدم‌به‌قدم","Schritt für Schritt")}[kind]}</h2>
+  <ol class="steps"><li>${T("این دکمه متن و همه معیارهای پلاگین را با هم کپی می‌کند.","Kopiert Text und alle Kriterien.")}<div class="row"><button class="pri" data-a="aicp">${T("کپی کن","Kopieren")}</button>${navigator.share?`<button data-a="aish">${T("فرستادن به برنامه","Teilen")}</button>`:""}</div></li>
+  <li>${T("در یکی از این‌ها یک چت تازه باز کن، بچسبان و بفرست.","Neuen Chat öffnen, einfügen, senden.")}<br><a class="btn" target="_blank" rel="noopener" href="https://chatgpt.com/">ChatGPT</a> <a class="btn" target="_blank" rel="noopener" href="https://claude.ai/new">Claude</a></li>
+  ${back?`<li>${T("کل جواب را کپی کن و برگرد اینجا.","Ganze Antwort kopieren und hier einfügen.")}<div class="row"><button data-a="aipaste">${T("چسباندن جواب","Antwort einfügen")}</button></div><textarea id="aiin" rows="5" dir="auto" aria-label="${T("جواب","Antwort")}"></textarea></li>`:""}</ol>
+  <div class="row">${back?`<button class="pri" data-a="aisave">${T("ذخیره در دفتر","Im Heft speichern")}</button>`:""}<button data-a="close">${T("بستن","Schließen")}</button></div>`)}
+const clip=(s,ok)=>navigator.clipboard.writeText(s).then(()=>toast(ok||T("کپی شد","Kopiert")),()=>{const a=document.createElement("textarea");a.value=s;($("dlg").open?$("dlg"):document.body).append(a);a.select();const k=document.execCommand("copy");a.remove();toast(k?ok||T("کپی شد","Kopiert"):T("کپی نشد","Kopieren nicht möglich"))});
 /* ---------- Ereignisse ---------- */
 const AC={
   lang(){lang=lang==="fa"?"de":"fa";ls.set(LK+"lang",lang);draw(true)},
-  sec(v){go(v+"-exams")},tab(v){go(sec+"-"+v)},setup,start,close(){$("dlg").close()},
+  sec(v){go(v+(v==="schreiben"?"-learn":"-exams"))},tab(v){go(sec+"-"+v)},setup,start,close(){$("dlg").close()},
   lesson(v){go("l-"+v)},res(v){go("r-"+v)},
   stp(v,b){const i=$(v);i.value=Math.max(1,(parseFloat(i.value)||0)+ +b.dataset.d)},
   resume(v){enter(clone(S.att[v]))},
@@ -455,7 +585,7 @@ const AC={
   retry(v){const a=S.att[v],only=qsOf(a).filter(q=>kind(q)!=="write"&&!isRight(q,a.ans[q.id],a)).map(q=>q.id);begin({exam:a.exam,mode:"none",parts:a.parts,only,left:{}})},
   delq(v){dlg(`<h2>${T("این نتیجه حذف شود؟","Ergebnis löschen?")}</h2><div class="row"><button class="pri" data-a="delok" data-v="${v}">${T("حذف","Löschen")}</button><button data-a="close">${T("نه","Nein")}</button></div>`)},
   delok(v){del("att",v);$("dlg").close();draw(true)},
-  wadd(v,b){const k=b.dataset.k;if(S.words[k])del("words",k);else{let w=null;for(const x of Object.values(E))for(const q of Object.values(x.qs))w=w||(q.vocab||[]).find(z=>z.w===v);if(!w)return;put("words",k,mine(w))}
+  wadd(v,b){const k=b.dataset.k;if(S.words[k])del("words",k);else{let w=null;for(const x of Object.values(E))for(const q of Object.values(x.qs))w=w||(q.vocab||[]).find(z=>z.w===v);for(const g of W?.phrases||[])w=w||g.w.find(z=>z.w===v);if(!w)return;put("words",k,mine(w))}
     if(tab==="words"&&!page)draw(true);else document.querySelectorAll(`[data-k="${k}"]`).forEach(z=>z.textContent=S.words[k]?T("حذف از مرور","Entfernen"):T("به مرور","Merken"))},
   waddall(v){let n=0;Object.values(E[v].qs).forEach(q=>(q.vocab||[]).forEach(w=>{const k=WK(w.w);if(!S.words[k]){put("words",k,mine(w));n++}}));draw(true);toast(T(num(n)+" لغت اضافه شد",n+" Wörter hinzugefügt"))},
   wnew(){const w={w:$("nw").value.trim(),fa:$("nf").value.trim(),ex:$("ne").value.trim()};if(!w.w||!w.fa){toast(T("لغت و معنی را بنویس","Wort und Bedeutung eingeben"));return}const k=WK(w.w);if(S.words[k]){toast(T("این لغت از قبل هست","Schon vorhanden"));return}put("words",k,mine(w));ls.set(LK+"draft",{});draw(true);toast(T("ذخیره شد","Gespeichert"))},
@@ -481,6 +611,33 @@ const AC={
   synow(){sy.run()},
   synoff(){sy.off();$("dlg").close();draw(true);toast(T("همگام‌سازی این دستگاه خاموش شد. اطلاعاتت سر جایش است.","Abgleich aus, Daten bleiben hier."))}
 };
+/* Schreiben */
+Object.assign(AC,{
+  wles(v){go("w-"+v)},wopen(v){go("t-"+v)},wnewt(v){wnew(v)},
+  wmc(v,b){const l=W.lessons.find(x=>x.id===b.dataset.l),i=+b.dataset.i;if(mcs[l.id+i]!=null)return;mcs[l.id+i]=+v;$("mc-"+l.id+"-"+i).outerHTML=wmc(l,i)},
+  wsim(){const n=W.topics.length/2,i=Math.floor(Math.random()*n)*2;dlg(`<h2>${T("یکی از دو موضوع را انتخاب کن","Wähle ein Thema")}</h2><p class="mu">${T("با انتخاب موضوع، ۷۰ دقیقه شروع می‌شود. موضوع‌ها رسمی نیستند.","Mit der Wahl beginnen 70 Minuten. Inoffizielle Themen.")}</p>${[0,1].map(k=>{const t=W.topics[i+k];return `<div class="txt de"><b>${esc(t.title)}</b>${fmt(t.text)}</div><button class="pri" data-a="wsimgo" data-v="${t.id}">${T("این را می‌نویسم","Dieses Thema")}</button>`}).join("")}<div class="row"><button data-a="close">${T("بستن","Schließen")}</button></div>`)},
+  wsimgo(v){$("dlg").close();const id=wnew(v,{sim:1});setTimeout(()=>{if(page?.t===id){wstart(id);draw(true)}},60)},
+  wplay(){const id=page.t;if(wt)wstop();else{if(S.txt[id].lim&&!S.txt[id].left){AC.wtime();return}wstart(id)}draw(true)},
+  wtime(){wstop();const t=S.txt[page.t];dlg(`<h2>${T("تنظیم زمان","Zeit einstellen")}</h2><div class="pt"><label for="wmin">${T("دقیقه باقی‌مانده","Restzeit in Minuten")}</label>${stepper("wmin",t.lim?Math.max(1,Math.ceil(t.left/60)):70)}</div><div class="row"><button class="pri" data-a="wtok">${T("ثبت","Übernehmen")}</button><button data-a="wfree">${T("بدون محدودیت","Ohne Limit")}</button><button data-a="close">${T("بستن","Schließen")}</button></div>`)},
+  wtok(){const t=S.txt[page.t],m=val("wmin",70);t.lim=m;t.left=m*60;put("txt",t.id,t);$("dlg").close();draw(true)},
+  wfree(){const t=S.txt[page.t];t.lim=0;put("txt",t.id,t);$("dlg").close();draw(true)},
+  wquick(){$("wq1").innerHTML=`<div class="txt"><ul>${quick(S.txt[page.t].text).map(x=>`<li dir="auto" class="${x[0]?"":"nq"}">${x[1]}</li>`).join("")}</ul><p class="mu">${T("این فقط شمارش است، نه تصحیح. خطاهای زبان را دکمه «تصحیح کن» پیدا می‌کند.","Nur gezählt, nicht bewertet.")}</p></div>`},
+  wai(v,b){aiRun(b.dataset.k,v,b)},aistop(){aiAb?.abort();$("dlg").close()},aicopy(){aiCopy(ai.kind,ai.v,ai.p)},
+  aicp(){clip(ai.p,T("کپی شد. حالا در چت بچسبان.","Kopiert. Jetzt im Chat einfügen."))},aish(){navigator.share({text:ai.p}).catch(()=>{})},
+  aipaste(){navigator.clipboard.readText().then(s=>{$("aiin").value=s},()=>{$("aiin").focus();toast(T("انگشتت را در کادر نگه دار و «جای‌گذاری» را بزن","Bitte im Feld lange drücken und einfügen"))})},
+  aisave(){const s=plain($("aiin").value);if(wc(s)<5){toast(T("اول جواب را بچسبان","Bitte zuerst die Antwort einfügen"));return}
+    if(s.includes(W.skill.slice(400,520))){toast(T("این متن سوال است، نه جواب. جواب چت را کپی کن.","Das ist die Anfrage, nicht die Antwort."));return}
+    const {kind,v}=ai;$("dlg").close();aiSave(kind,v,s);draw(true)},
+  wnext(v){const t=S.txt[v];wnew(t.tp,{task:t.task,text:t.text,prev:v,lim:0})},
+  wdel(v){dlg(`<h2>${T("این متن حذف شود؟","Text löschen?")}</h2><p>${T("از دفتر مشترک هم پاک می‌شود.","Auch aus dem gemeinsamen Heft.")}</p><div class="row"><button class="pri" data-a="wdok" data-v="${v}">${T("حذف","Löschen")}</button><button data-a="close">${T("نه","Nein")}</button></div>`)},
+  wdok(v){wstop();$("dlg").close();page=null;del("txt",v);go("schreiben-write")},
+  wcopy(){clip(W.skill)}
+});
+document.addEventListener("input",e=>{const d=e.target.dataset;
+  if(d.wt&&page?.t){const t=S.txt[page.t];t[d.wt]=e.target.value;put("txt",t.id,t);if(d.wt==="text"){$("wwc").textContent=wcl(t.text)}}
+  else if(d.wx){const id=xid(d.wx);put("txt",id,{...(S.txt[id]||{id,k:"x",l:d.wx,started:Date.now()}),text:e.target.value})}});
+document.addEventListener("change",e=>{const i=e.target.dataset.wn;if(!i||!page?.t)return;const t=clone(S.txt[page.t]);t.n=t.n||{};if(e.target.value)t.n[i]=e.target.value;else delete t.n[i];if(!Object.keys(t.n).length)delete t.n;put("txt",t.id,t);const y=scrollY;draw(true);scrollTo(0,y)});
+addEventListener("pagehide",()=>wstop());
 function sound(g){if(g.audio){const a=$("au-"+g.id);a.currentTime=0;a.play().catch(()=>toast(T("صدا پخش نشد","Ton nicht verfügbar")))}else say([].concat(g.script).flatMap(t=>tts?[t]:t.match(/[^.!?]+[.!?]*/g)))}
 document.addEventListener("click",e=>{const b=e.target.closest("[data-a]");if(b&&!b.disabled)AC[b.dataset.a](b.dataset.v,b)});
 document.addEventListener("change",e=>{if(e.target.name==="tm")modeUI();if(e.target.id==="kx"){kx=e.target.value;draw(true)}
@@ -495,5 +652,5 @@ addEventListener("hashchange",route);
 addEventListener("pagehide",()=>{if(run&&on){tick();if(run)put("att",run.id,run)}});
 $("main").textContent=T("در حال باز کردن دفتر…","Wird geladen…");
 load().then(()=>{if(location.hash==="#run")history.replaceState(null,"","#telc-exams");route();connect();const mg=o=>far=>{const p=merge(far);if(mch)o()?.touch();return p};
-  sy=window.nbSync?.({state,merge:mg(()=>sh),ui:syncUI})||null;sh=window.nbShare?.({state,merge:mg(()=>sy),ui:syncUI})||null;sy?.start();sh?.start();if(!run)draw(true);window.claude?.use?.("tts").then(t=>tts=t).catch(()=>{})});
+  sy=window.nbSync?.({state,merge:mg(()=>sh),ui:syncUI})||null;sh=window.nbShare?.({state,merge:mg(()=>sy),ui:syncUI})||null;sy?.start();sh?.start();if(!run)draw(true);window.claude?.use?.("sample").then(x=>smp=x).catch(()=>{});window.claude?.use?.("tts").then(t=>tts=t).catch(()=>{})});
 }

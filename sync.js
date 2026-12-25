@@ -90,7 +90,7 @@ window.nbShare=app=>{
   const be={get tok(){return c&&c.t},
     async first(){
       if(get("shb")===c.r)return;
-      const s=app.state(),full=Object.keys(s.att).length||Object.keys(s.words).length;
+      const s=app.state(),full=Object.keys(s.att).length||Object.keys(s.words).length||Object.keys(s.txt||{}).length;
       if(full){const txt=JSON.stringify(s);set("bak0",get("bak0")||txt);
         await put("sicherung/"+new Date().toISOString().replace(/[:.]/g,"-")+"-"+Math.random().toString(36).slice(2,7)+".json",txt,null,"Sicherung vor dem Zusammenlegen")}
       set("shb",c.r);
