@@ -246,6 +246,7 @@ function media(g,exam){
     if(g.audio)h+=`<audio id="au-${g.id}" src="${esc(g.audio)}" preload="none"></audio>`;
   }
   if(g.beispiel)h+=`<p class="de"><b>Beispiel:</b> ${esc(g.beispiel)}</p>`;
+  if(g.hint)h+=`<p class="mu" dir="auto">${esc(g.hint)}</p>`;
   if(g.miss)h+=`<p class="mu" dir="auto">${T("متن یا صدای این بخش در پی‌دی‌اف نبود، فقط سوال‌ها بود.","Text oder Ton zu diesem Teil fehlt im PDF, nur die Aufgaben sind vorhanden.")}</p>`;
   if(g.typo)h+=`<details><summary>${T("غلط‌های تایپی احتمالی پی‌دی‌اف","Mögliche Tippfehler im PDF")}</summary><ul class="de">${g.typo.map(t=>`<li>${esc(t)}</li>`).join("")}</ul></details>`;
   if(g.img)h+=[].concat(g.img).map(i=>`<div class="txt"><img src="${esc(i)}" alt="${esc(g.alt||"")}"></div>`).join("");
@@ -362,8 +363,10 @@ function vKey(){
   ${x.parts.map(p=>{const Q=p.groups.flatMap(g=>g.questions).filter(q=>kind(q)!=="write"),let_=Q.every(q=>kind(q)==="mc");
     return `<h3 class="de">${esc(p.name)}</h3>${let_&&km==="full"?`<div class="kl">${Q.map(q=>`<span><small>${esc(q.n)}</small>${esc([].concat(q.a)[0])}</span>`).join("")}</div>`:""}
     <div class="de">${Q.map(q=>{const a=[].concat(q.a)[0],o=kind(q)==="mc"?optsOf(q).find(o=>o.k===a):null,t=o?o.t:a,full=(o?a+"  ":"")+t,ask=q.q&&!/^\s*$/.test(q.q)?q.q.replace(/\*\*/g,""):"";
-      return `<button class="kr" data-a="kr" data-t="${esc(full)}"><b>${esc(q.n)}</b><span>${ask?`<small>${esc(ask)}</small>`:""}<span class="ka">${km==="full"?esc(full):km==="first"?esc((o?a+"  ":"")+short(t)):"…"}</span>${q.key?`<small class="kh">${esc(q.key)}</small>`:""}${q.own?`<small dir="auto">${T("جواب از خودم، نه از پی‌دی‌اف","von Claude gelöst, nicht aus dem PDF")}</small>`:""}</span></button>`}).join("")}</div>`}).join("")}`;
+      return `<button class="kr" data-a="kr" data-t="${esc(full)}"><b>${esc(q.n)}</b><span>${ask?`<small>${esc(ask)}</small>`:""}<span class="ka">${km==="full"?esc(full):km==="first"?esc((o?a+"  ":"")+short(t)):"…"}</span>${q.key?`<small class="kh">${esc(q.key)}</small>`:""}${q.own?`<small dir="auto">${T("جواب از خودم، نه از پی‌دی‌اف","von Claude gelöst, nicht aus dem PDF")}</small>`:""}</span></button>`}).join("")}</div>`}).join("")}${x.extra?vExtra(x.extra):""}`;
 }
+/* Loesungen aus dem PDF, zu denen dort die Aufgaben fehlen */
+const vExtra=z=>`<h3 class="de">${esc(z.title)}</h3><p class="mu" dir="auto">${esc(z.note)}</p><div class="de">${z.lines.map(([n,t,fa])=>`<button class="kr" data-a="kr" data-t="${esc(t)}"><b>${esc(n)}</b><span><small dir="auto">${esc(fa)}</small><span class="ka">${km==="full"?esc(t):km==="first"?esc(short(t)):"…"}</span></span></button>`).join("")}</div>`;
 /* ---------- Woerter ---------- */
 const DAY=864e5;
 function allWords(){
