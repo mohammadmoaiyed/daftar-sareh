@@ -134,3 +134,41 @@ dialog::backdrop{background:#0009}dialog h2{margin-top:0}
 #aiout{max-height:55vh;overflow:auto}.nq{color:var(--no)}
 .steps{padding-inline-start:22px;margin:0 0 12px}.steps li{margin:8px 0}
 a.btn{display:inline-flex;align-items:center;min-height:44px;margin-top:6px;padding:6px 16px;border-radius:10px;border:1.5px solid var(--blue);color:var(--blue);text-decoration:none;font-weight:600}
+
+/* Biologie */
+.fg1,.fig{margin:18px 0}
+.fgw{position:relative;direction:ltr;margin:auto;width:min(100%,calc(var(--mh,80vh)*var(--ar)))}
+.fgw img,.pgb img{display:block;width:100%;height:auto;background:#fff;border-radius:10px}
+img.ld{background:var(--soft)!important}
+figcaption{margin:8px 0}figcaption p{margin:0}figcaption .de{display:block}figcaption small{display:block}
+.mk{position:absolute;transform:translate(-50%,-50%);width:26px;height:26px;min-height:0;padding:0;border:2px solid #fff;border-radius:50%;background:#1d1a26;color:#fff;font:700 13px/22px Vazirmatn,sans-serif;text-align:center;box-shadow:0 0 0 1px #1d1a26}
+.fgw button.mk::after{content:"";position:absolute;inset:-9px}
+.mk.on{background:#2446d8;width:34px;height:34px;font-size:16px;line-height:30px;z-index:2;box-shadow:0 0 0 3px #ffd23f}
+.mk.in{position:static;transform:none;flex:none;width:36px;height:36px;font-size:16px;line-height:32px;border-color:var(--bg)}
+.qf{--mh:52vh;margin:10px 0}.qf .mk{background:none;width:44px;height:44px;border:4px solid #d3122f;box-shadow:0 0 0 2px #fff,inset 0 0 0 2px #fff}
+.fgi{position:sticky;top:0;z-index:2;background:var(--bg);padding:6px 0 2px;border-bottom:1.5px solid var(--ln)}
+.fgi .fgw{--mh:44vh}.fgi .row{margin:6px 0;justify-content:center}.fgi .row button{min-height:38px;padding:2px 14px;font-size:14px}
+.pt1{display:flex;gap:12px;padding:14px 8px;border-bottom:1px solid var(--ln);border-radius:10px}
+.pt1>div{flex:1}.pt1.on{background:var(--soft)}
+.pn{display:flex;align-items:center;justify-content:flex-end;gap:8px;direction:ltr;justify-content:space-between}.pn b{font-size:19px}
+.pt1 blockquote{margin:8px 0 0;padding:8px 12px;border-inline-start:4px solid var(--yel);background:var(--bg)}
+.sp{flex:none;border:0;min-width:44px;padding:4px;display:grid;place-items:center;color:var(--blue)}
+.hid{width:100%;border-style:dashed;color:var(--mu)}
+.rs{display:grid;grid-template-columns:minmax(0,1fr) 44px;direction:ltr;padding:10px 0;border-bottom:1px solid var(--ln);align-items:start}
+.rs .de{font-size:17px;font-weight:700}.rs .rf{grid-column:1/-1;text-align:right}
+.ht .rf{visibility:hidden}
+.nt{background:var(--soft);border-radius:10px;padding:6px 14px;margin:10px 0}
+.bt{color:var(--mu);font-size:18px;text-align:start;unicode-bidi:plaintext;direction:inherit}
+.bt1 table{border-collapse:collapse;width:100%;margin:8px 0}.bt1 td{border:1px solid var(--ln);padding:7px 10px;vertical-align:top}.bt1 tr:first-child td{background:var(--soft);font-weight:700}
+.txt ul{margin:4px 0;padding-inline-start:22px}
+.kh{border-top:3px solid var(--yel);padding-top:12px}
+.lz{display:flex;gap:14px;align-items:center;width:100%;border:0;border-bottom:1px solid var(--ln);border-radius:0;text-align:start;padding:12px 0}
+.lz>span:last-child{flex:1}.lz bdi{display:block}
+.ln{flex:none;width:40px;height:40px;border-radius:50%;background:var(--yel);color:#1d1a26;display:grid;place-items:center;font-weight:800;font-size:18px}.ln.dn{background:var(--ok);color:var(--bg)}
+.pgb{border:1px solid var(--ln);padding:0;width:100%;overflow:hidden}
+#zoom{width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border-radius:0}
+#zoom[open]{display:flex;flex-direction:column}
+.zb{display:flex;gap:8px;padding:8px 12px;background:var(--yel);color:#1d1a26}.zb span{flex:1}.zb button{border-color:#1d1a26;min-width:48px}
+.zs{flex:1;overflow:auto}.zs .fgw{--mh:calc(100dvh - 62px);width:calc(min(100vw,var(--mh)*var(--ar))*var(--z,1))}.zs .fgw img{border-radius:0}
+@media(min-width:760px){.fig{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:22px;align-items:start}.fgi{border:0}.fgi .fgw{--mh:78vh}}
+@media(max-width:500px){.bt1 td{padding:6px;font-size:14px;line-height:1.6;hyphens:auto}.bt1 td bdi{font-size:13px;overflow-wrap:break-word}}

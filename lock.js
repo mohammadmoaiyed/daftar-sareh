@@ -79,5 +79,7 @@ addEventListener("beforeinstallprompt",e=>{e.preventDefault();ask=e;bar.querySel
 addEventListener("appinstalled",()=>bar.querySelector("#ains").hidden=true);
 bar.querySelector("#ains").onclick=async()=>{if(!ask)return;ask.prompt();await ask.userChoice;ask=null;bar.querySelector("#ains").hidden=true};
 bar.querySelector("#alock").onclick=async()=>{await store("readwrite",o=>o.delete("key")).catch(()=>{});location.reload()};
-if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
+if("serviceWorker" in navigator){navigator.serviceWorker.register("sw.js").catch(()=>{});
+  /* nach dem Oeffnen die Bilder in Ruhe fuer offline laden */
+  key().then(()=>setTimeout(()=>navigator.serviceWorker.ready.then(r=>r.active?.postMessage("bilder")),5000)).catch(()=>{})}
 }

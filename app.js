@@ -21,7 +21,7 @@ function fmt(s,gap){
     return `<p>${esc(b).replace(/\*\*(.+?)\*\*/g,"<b>$1</b>").replace(/\n/g,"<br>").replace(/\{\{(\w+)\}\}/g,(m,n)=>gap?gap(n):"____")}</p>`}).join("");
 }
 /* Persischer Text mit deutschen Einschueben: [[Wort]] */
-const fa=s=>`<div dir="auto">${fmt(s).replace(/\[\[(.+?)\]\]/g,'<bdi dir="ltr">$1</bdi>')}</div>`;
+const fa=s=>`<div dir="auto">${fmt(s).replace(/\[\[(.+?)\]\]/g,'<bdi dir="ltr" lang="de">$1</bdi>')}</div>`;
 
 /* ---------- Speichern: immer lokal, dazu Cloud wenn vorhanden ---------- */
 const S={att:ls.get(LK+"att",{}),words:ls.get(LK+"words",{}),txt:ls.get(LK+"txt",{})},KS=["att","words","txt"];
@@ -111,7 +111,7 @@ const E={};let list=[],loadErr=false;
 const getJ=window.nbGet||(async p=>(await fetch("data/"+p+".json",{cache:"no-cache"})).json());
 let getW;
 async function load(){
-  getW=getJ("schreiben").then(w=>W=w).catch(()=>{loadErr=true});
+  getW=Promise.all([getJ("schreiben").then(w=>W=w).catch(()=>{loadErr=true}),getJ("bio").then(b=>B=b).catch(()=>{loadErr=true})]);
   try{
     list=await getJ("index");
     await Promise.all(list.map(async m=>{try{
@@ -148,7 +148,7 @@ function grade(a){
 
 /* ---------- Navigation ---------- */
 const TABS=[["exams","آزمون‌ها","Prüfungen"],["lessons","تدریس","Lektionen"],["key","کلید جواب","Schlüssel"],["words","لغت‌ها","Wörter"],["grammar","گرامر","Grammatik"],["stats","تحلیل","Analyse"]];
-const WT=[["learn","یادگیری","Lernen"],["write","نوشتن و تصحیح","Schreiben"],["models","متن نمونه","Muster"],["words","عبارت‌ها","Redemittel"],["score","معیار نمره","Bewertung"],["plugin","پلاگین","Plugin"]],tabsOf=()=>isW()?WT:TABS;
+const WT=[["learn","یادگیری","Lernen"],["write","نوشتن و تصحیح","Schreiben"],["models","متن نمونه","Muster"],["words","عبارت‌ها","Redemittel"],["score","معیار نمره","Bewertung"],["plugin","پلاگین","Plugin"]],KT=[["learn","درس‌ها","Lektionen"],["exams","آزمون‌ها","Prüfungen"],["words","لغت‌ها","Wörter"],["stats","تحلیل","Analyse"]],tabsOf=()=>isW()?WT:sec==="kolleg"?KT:TABS;
 let sec="telc",tab="exams",page=null,run=null,card=null,filt="all",wq="";
 const go=h=>{if(location.hash.slice(1)===h)route();else location.hash=h};
 function route(){
@@ -157,7 +157,8 @@ function route(){
   if(run){pause(true);run=null}
   hush();wstop();if(page?.t){sy?.touch();sh?.touch()}card=null;page=null;filt="all";
   if(h.startsWith("r-")&&S.att[h.slice(2)]&&E[S.att[h.slice(2)].exam]){page={r:h.slice(2)};sec=E[S.att[page.r].exam].section;tab="stats"}
-  else if(h.startsWith("l-")&&E[h.slice(2)]){page={l:h.slice(2)};sec=E[page.l].section;tab="lessons"}
+  else if(h.startsWith("l-")&&E[h.slice(2)]){page={l:h.slice(2)};sec=E[page.l].section;tab=sec==="kolleg"?"exams":"lessons"}
+  else if(h.startsWith("b-")&&bles(h.slice(2))){page={b:h.slice(2)};sec="kolleg";tab="learn"}
   else if(W&&h.startsWith("w-")&&W.lessons.some(l=>l.id===h.slice(2))){page={w:h.slice(2)};sec="schreiben";tab="learn"}
   else if(W&&h.startsWith("t-")&&S.txt[h.slice(2)]?.k==="e"){page={t:h.slice(2)};sec="schreiben";tab="write"}
   else{const [s,t]=h.split("-");if(SEC[s])sec=s;tab=tabsOf().some(x=>x[0]===t)?t:tabsOf()[0][0]}
@@ -168,9 +169,9 @@ function draw(quiet){
   document.body.classList.toggle("run",!!run);
   if(run)return;
   $("h1").textContent=T("دفتر درسی ساره","Sarehs Lernheft");$("lang").textContent=T("Deutsch","فارسی");syncUI();
-  $("secs").innerHTML=Object.keys(SEC).map(k=>{const n=exams(k).length;return `<button data-a="sec" data-v="${k}" aria-current="${k===sec}">${T(...SEC[k])}<small>${k==="schreiben"?T("آموزش","Training"):n?num(n)+T(" آزمون",n>1?" Prüfungen":" Prüfung"):T("خالی","leer")}</small></button>`}).join("");
+  $("secs").innerHTML=Object.keys(SEC).map(k=>{const n=exams(k).length;return `<button data-a="sec" data-v="${k}" aria-current="${k===sec}">${T(...SEC[k])}<small>${k==="schreiben"?T("آموزش","Training"):k==="kolleg"&&B?T("زیست","Biologie"):n?num(n)+T(" آزمون",n>1?" Prüfungen":" Prüfung"):T("خالی","leer")}</small></button>`}).join("");
   $("tabs").innerHTML=tabsOf().map(t=>`<button data-a="tab" data-v="${t[0]}" aria-current="${t[0]===tab}">${T(t[1],t[2])}</button>`).join("");
-  $("main").innerHTML=page?.r?vResult(page.r):page?.l?vLesson(page.l):card?vCard():isW()?(!W?empty():page?.w?vWLesson(page.w):page?.t&&S.txt[page.t]?vText(page.t):({learn:vLearn,write:vWrite,models:vModels,words:vWords,score:vRubric,plugin:vPlug}[tab])()):({exams:vExams,key:vKey,lessons:vLessons,words:vWords,grammar:vGrammar,stats:vStats}[tab])();
+  $("main").innerHTML=page?.r?vResult(page.r):page?.l?vLesson(page.l):page?.b?vBio(page.b):card?vCard():isW()?(!W?empty():page?.w?vWLesson(page.w):page?.t&&S.txt[page.t]?vText(page.t):({learn:vLearn,write:vWrite,models:vModels,words:vWords,score:vRubric,plugin:vPlug}[tab])()):({learn:vBioList,exams:vExams,key:vKey,lessons:vLessons,words:vWords,grammar:vGrammar,stats:vStats}[tab])();
   if(!quiet){$("tabs").querySelector("[aria-current=true]")?.scrollIntoView({block:"nearest",inline:"center"});scrollTo(0,0)}
 }
 const empty=()=>`<div class="empty"><h2>${T("هنوز آزمونی در بخش «"+SEC[sec][0]+"» نیست","Noch keine Prüfung im Bereich "+SEC[sec][1])}</h2><p>${loadErr?T("بعضی فایل‌ها باز نشدند. اینترنت را چک کن و صفحه را دوباره باز کن.","Einige Dateien konnten nicht geladen werden. Bitte Seite neu öffnen."):T("پی‌دی‌اف را در چت بفرست تا سوال‌هایش اینجا به آزمون تستی تبدیل شود.","Schick das PDF im Chat, dann erscheinen die Aufgaben hier als Prüfung.")}</p></div>`;
@@ -261,7 +262,7 @@ function show(jump){
   $("sheet").innerHTML=`<h2>${esc(g.title||p.name)}</h2><p class="instr">${esc(g.instr||"")}</p>${media(g,true)}
   ${g.text?`<div class="txt">${fmt(g.text,n=>`<button class="gap" data-a="jump" data-v="${gq(g,n)}" data-g="${gq(g,n)}"></button>`)}</div>`:""}
   ${g.pool?`<ul class="pool">${g.pool.map(o=>`<li data-k="${esc(o.k)}"><b>${esc(o.k)}</b><span>${esc(o.t)}</span></li>`).join("")}</ul>`:""}
-  ${q.map(z=>`<div class="q" id="q-${z.id}"><div class="qh"><span class="n">${esc(z.n)}</span><div class="t">${fmt(z.q)}${z.img?`<img src="${esc(z.img)}" alt="">`:""}</div><button class="flag" data-a="flag" data-v="${z.id}">Merken</button></div>${typo(z)}${field(z)}</div>`).join("")}`;
+  ${q.map(z=>`<div class="q" id="q-${z.id}"><div class="qh"><span class="n">${esc(z.n)}</span><div class="t">${fmt(z.q)}${z.img?`<img src="${esc(z.img)}" alt="">`:""}${qfig(z)}</div><button class="flag" data-a="flag" data-v="${z.id}">Merken</button></div>${typo(z)}${field(z)}</div>`).join("")}`;
   $("strip").innerHTML=G.flatMap((z,i)=>z.q.map(y=>`<button data-a="jump" data-v="${y.id}" data-i="${i}" aria-label="Aufgabe ${esc(y.n)}"><span class="bub">${esc(y.n)}</span></button>`)).join("");
   $("foot").querySelector("[data-a=gprev]").disabled=run.gi===0;
   $("foot").querySelector("[data-a=gnext]").textContent=run.gi===G.length-1?"Abgeben":"Weiter";
@@ -305,7 +306,7 @@ const gramOf=(x,id)=>(x.grammar||[]).find(g=>g.id===id);
 const gcard=(g,open,extra)=>`<details ${open?"open":""}><summary><bdi>${esc(g.title)}</bdi>${extra||""}</summary>${fa(loc(g.body))}${(g.ex||[]).map(e=>`<div class="ex"><div class="de"><b>${esc(e.de)}</b></div><div>${esc(e.fa)}</div></div>`).join("")}</details>`;
 function solution(q,a){
   const x=E[a?a.exam:page.l],v=a?.ans[q.id],k=kind(q),ok=isRight(q,v,a),A=[].concat(q.a||[]);
-  let h=`<div class="q" id="s-${q.id}"><div class="qh de"><span class="n">${esc(q.n)}</span><div class="t">${fmt(q.q)}${q.img?`<img src="${esc(q.img)}" alt="">`:""}</div></div>`;
+  let h=`<div class="q" id="s-${q.id}"><div class="qh de"><span class="n">${esc(q.n)}</span><div class="t">${fmt(q.q)}${q.img?`<img src="${esc(q.img)}" alt="">`:""}${qfig(q)}</div></div>`;
   if(k==="write"){
     if(a){h+=`<h4>${T("متن تو","Dein Text")} (${num(wc(v))} ${T("کلمه","Wörter")})</h4><div class="txt de">${v?fmt(v):T("چیزی ننوشته‌ای","leer")}</div><div class="pt"><label for="self-${q.id}">${T("نمره‌ای که به خودت می‌دهی از "+num(q.pts),"Selbstbewertung von "+q.pts)}</label><input style="width:84px" type="number" inputmode="decimal" min="0" max="${q.pts}" step="0.5" id="self-${q.id}" data-self="${q.id}" value="${a.self?.[q.id]??""}"></div>`}
     if(q.model)h+=`<details ${a?"":"open"}><summary>${T("نمونه جواب خوب","Musterlösung")}</summary><div class="txt de">${fmt(q.model)}</div></details>`;
@@ -373,6 +374,7 @@ const vHoer=()=>!W?.hoeren?"":`<h2 style="margin-top:30px">${T("جزوه Hören 
 const DAY=864e5;
 function allWords(){
   const m={};exams(sec).forEach(x=>Object.values(x.qs).forEach(q=>(q.vocab||[]).forEach(w=>{const k=WK(w.w);if(!m[k])m[k]=Object.assign({x:x.id},w)})));
+  if(sec==="kolleg")bles().forEach(l=>l.words.forEach(w=>{const k=WK(w.w);if(!m[k])m[k]=Object.assign({g:l.title},w)}));
   if(isW())W.phrases.forEach(g=>g.w.forEach(w=>m[WK(w.w)]=Object.assign({g:g.t},w)));
   for(const k in S.words)if(S.words[k].sec===sec&&!m[k])m[k]=S.words[k];return m}
 const due=()=>Object.entries(S.words).filter(([,w])=>w.sec===sec&&w.due<=Date.now()).sort((a,b)=>a[1].due-b[1].due).map(e=>e[0]);
@@ -440,6 +442,61 @@ function restore(txt){
       if(!a){put(k,i,x);n++}else if(t>stamp(k,a,mt[key])){put(k,i,x,t);n++}}
     $("dlg").close();draw(true);toast(n?T(num(n)+" مورد برگشت",n+" Einträge übernommen"):T("همه‌چیز از قبل اینجا بود","Alles war schon vorhanden"));
   }catch(e){toast(T("این پشتیبان درست نیست","Ungültige Sicherung"))}}
+/* ---------- Biologie (Kolleg): data/bio.json, Bilder einzeln in data/img ---------- */
+let B=null,hideP=false,hideT=false;
+const bles=id=>{const L=B?B.chap.flatMap(k=>k.lessons):[];return id?L.find(l=>l.id===id):L};
+const blg=id=>"b"+id+"done",bdone=id=>!!S.txt[blg(id)];
+/* Bilder erst laden, wenn sie in die Naehe des Bildschirms kommen */
+const PC={},pload=i=>{const f=B?.pic[i.dataset.p]?.f;if(!f)return;(PC[f]=PC[f]||getJ("img/"+f)).then(u=>{i.src=u;i.classList.remove("ld")},()=>{delete PC[f];i.alt=T("عکس باز نشد. اینترنت را چک کن و صفحه را دوباره باز کن.","Bild nicht geladen.")})};
+const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){io.unobserve(e.target);pload(e.target)}}),{rootMargin:"700px"});
+new MutationObserver(()=>{document.querySelectorAll("img.ld:not([data-o])").forEach(i=>{i.dataset.o=1;io.observe(i)});if(document.querySelector(".fgi"))fgon()}).observe(document.body,{childList:true,subtree:true});
+const pic=(k,alt)=>{const p=B?.pic[k];return p?`<img class="ld" data-p="${k}" width="${p.w}" height="${p.h}" alt="${esc(alt||"")}">`:""};
+const mk=(p,i,q)=>`<${q?"span":"button"} class="mk" style="left:${p[0]}%;top:${p[1]}%" ${q?"":`data-a="fgp" data-v="${i}" aria-label="${num(i+1)}"`}>${q?"":num(i+1)}</${q?"span":"button"}>`;
+const qfig=q=>q.fig&&B?.pic[q.fig[0]]?`<div class="fgw qf" style="--ar:${B.pic[q.fig[0]].w/B.pic[q.fig[0]].h}">${pic(q.fig[0],"Abbildung")}${mk([q.fig[1],q.fig[2]],0,1)}</div>`:"";
+const sayb=t=>`<button class="sp" data-a="say" data-v="${esc(t)}" aria-label="${T("تلفظ","Aussprache")}"><svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><path d="M2 7h4l5-4v14l-5-4H2z" fill="currentColor"/><path d="M14 6q3 4 0 8" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>`;
+function vfig(b,l,j){
+  const p=B.pic[b.img],P=b.pts,cap=`<figcaption><span class="de">${esc(b.cap[0])}</span>${fa(b.cap[1])}<small class="mu">${T("از","Aus")}: <bdi>${esc(b.src)}</bdi></small></figcaption>`;
+  const w=`<div class="fgw" style="--ar:${p.w/p.h}">${pic(b.img,b.cap[0])}${P?P.map((x,i)=>mk(x,i)).join(""):""}</div>`,z=`<button data-a="zoom" data-v="${l.id}" data-j="${j}">${T("بزرگ کن","Vergrößern")}</button>`;
+  if(!P)return `<figure class="fg1">${w}<div class="row">${z}</div>${cap}</figure>`;
+  return `<figure class="fig" id="fg-${j}"><div class="fgi">${w}<div class="row">${z}<button data-a="fgh">${hideP?T("نشان دادن اسم‌ها","Namen zeigen"):T("پنهان کردن اسم‌ها","Namen verdecken")}</button></div></div>
+  <div class="fgl">${cap}${P.map((x,i)=>`<section class="pt1" data-i="${i}"><button class="mk in" data-a="fgi" data-v="${i}" aria-label="${T("نشان دادن روی شکل","Im Bild zeigen")}">${num(i+1)}</button><div>${hideP?`<button class="hid" data-a="fgr">${T("این چیست؟ بگو، بعد بزن","Was ist das? Antippen")}</button><div hidden>`:"<div>"}<div class="pn"><b class="de">${esc(x[2])}</b>${sayb(x[2])}</div><b>${esc(x[3])}</b>${fa(x[4])}${x[5]?`<blockquote><div class="de">${esc(x[5])}</div><div dir="auto">${esc(x[6])}</div></blockquote>`:""}</div></div></section>`).join("")}</div></figure>`;
+}
+/* Beim Lesen zeigt das Bild die passende Stelle */
+let fgr=0;
+function fgon(){cancelAnimationFrame(fgr);fgr=requestAnimationFrame(()=>document.querySelectorAll(".fig").forEach(f=>{
+  const im=f.querySelector(".fgi").getBoundingClientRect(),L=[...f.querySelectorAll(".pt1")],two=getComputedStyle(f).display==="grid",y=two?innerHeight*.3:Math.max(0,im.bottom)+8;
+  if(f.getBoundingClientRect().bottom<0||im.top>innerHeight)return;
+  const c=L.find(x=>x.getBoundingClientRect().bottom>y+24)||L[L.length-1],i=c.dataset.i;if(f.dataset.on===i)return;f.dataset.on=i;
+  f.querySelectorAll(".fgw .mk").forEach(m=>m.classList.toggle("on",m.dataset.v===i));L.forEach(x=>x.classList.toggle("on",x===c))}))}
+addEventListener("scroll",()=>{if(document.querySelector(".fig"))fgon()},{passive:true});
+const vread=(b,j)=>`<div class="rd ${hideT?"ht":""}"><div class="row"><button data-a="bsay" data-j="${j}">${T("پخش کل متن","Vorlesen")}</button><button data-a="bht">${hideT?T("نشان دادن ترجمه","Übersetzung zeigen"):T("پنهان کردن ترجمه","Übersetzung verdecken")}</button></div>${b.s.map(x=>`<div class="rs"><div class="de">${esc(x[0])}</div>${sayb(x[0])}<div class="rf" dir="auto">${esc(x[1])}</div></div>`).join("")}<p class="mu">${T("از","Aus")}: <bdi>${esc(b.src)}</bdi></p>${b.note?`<div class="nt">${fa(b.note)}</div>`:""}</div>`;
+const bmc=(l,i)=>{const m=l.mc[i],v=mcs[l.id+i],o1=o=>fa(o).replace(/<\/?(div|p)[^>]*>/g,"");return `<div class="q" id="mc-${l.id}-${i}"><div class="qh"><span class="n">${num(i+1)}</span><div class="t">${fa(m.q)}</div></div><div class="ops">${m.o.map((o,k)=>`<button class="op ${v==null?"":k===m.r?"ok":k===v?"no":""}" dir="${/[\u0600-\u06ff]/.test(o)?"rtl":"ltr"}" style="text-align:start" data-a="bmc" data-l="${l.id}" data-i="${i}" data-v="${k}"><span dir="auto">${o1(o)}</span></button>`).join("")}</div>${v==null?"":`<p class="ver ${v===m.r?"ok":"no"}">${v===m.r?T("درست","Richtig"):T("نه، جواب سبز درست است","Nein, die grüne Antwort stimmt")}</p>${fa(m.why)}`}</div>`};
+function vBioList(){
+  if(!B)return empty();
+  const L=bles(),n=L.findIndex(l=>!bdone(l.id)),d=L.filter(l=>bdone(l.id)).length;
+  return `<h2>${T("زیست‌شناسی از صفر","Biologie von Anfang an")}</h2><p>${T("از درس ۱ شروع کن و به ترتیب برو جلو. هر درس روی درس قبلی ساخته شده است.","Beginne mit Lektion 1 und gehe der Reihe nach vor.")}</p>
+  <p class="mu">${T(num(d)+" از "+num(L.length)+" درس تمام شده",d+" von "+L.length+" Lektionen fertig")}</p>
+  ${n>=0?`<div class="row"><button class="pri" data-a="bles" data-v="${L[n].id}">${d?T("ادامه","Weiter"):T("شروع","Start")}: ${esc(L[n].title)}</button></div>`:""}
+  ${B.chap.map((k,i)=>`<h3 class="kh">${T("فصل","Kapitel")} ${num(i+1)}: ${esc(k.title)} <bdi class="mu">${esc(k.de)}</bdi></h3>${k.lessons.length?k.lessons.map(l=>`<button class="lz" data-a="bles" data-v="${l.id}"><span class="ln ${bdone(l.id)?"dn":""}">${bdone(l.id)?"✓":num(L.indexOf(l)+1)}</span><span><b>${esc(l.title)}</b><bdi class="mu">${esc(l.de)}</bdi></span></button>`).join("")+`<div class="row"><button data-a="tab" data-v="exams">${T("آزمون این فصل","Test zu diesem Kapitel")}</button></div>`
+  :`<p class="mu">${T("وقتی فایل این فصل را بفرستی، درس‌هایش اینجا می‌آید.","Kommt, sobald die Dateien da sind.")}</p>`}`).join("")}`;
+}
+function vBio(id){
+  const L=bles(),i=L.findIndex(l=>l.id===id),l=L[i],n=L[i+1];
+  const tk=(t,k)=>{const x=S.txt[xid(id+"t"+k)];return `<div class="q"><p class="de"><b>${esc(t[0])}</b></p><p dir="auto">${esc(t[1])}</p><textarea class="de" lang="de" rows="6" spellcheck="false" data-wx="${id}t${k}" placeholder="${T("اول خودت به آلمانی بنویس","Schreibe zuerst selbst")}" aria-label="${T("جواب تو","Deine Antwort")}">${esc(x?.text)}</textarea><details><summary>${T("نمونه جواب خوب","Musterlösung")}</summary><div class="txt de">${fmt(t[2])}</div><div dir="auto">${fmt(t[3])}</div><p class="mu">${T("این جواب در پی‌دی‌اف نبود، خودم نوشته‌ام.","Nicht aus dem PDF, von Claude geschrieben.")}</p></details></div>`};
+  return `<div class="row"><button data-a="tab" data-v="learn">${T("همه درس‌ها","Alle Lektionen")}</button></div><h2>${num(i+1)}. ${esc(l.title)}</h2><p class="de bt">${esc(l.de)}</p>
+  <div class="txt"><b>${T("بعد از این درس می‌توانی:","Nach dieser Lektion kannst du:")}</b><ul>${l.goal.map(g=>`<li>${fa(g).replace(/<\/?(div|p)[^>]*>/g,"")}</li>`).join("")}</ul></div>
+  ${l.blocks.map((b,j)=>b.t==="fig"?vfig(b,l,j):b.t==="read"?`<h3>${esc(b.h)}</h3>${vread(b,j)}`:b.t==="pages"?`<details class="pg"><summary>${T("خود صفحه‌های پی‌دی‌اف","Originalseiten")}</summary>${b.imgs.map(g=>`<figure class="fg1"><button class="pgb" data-a="zoomp" data-v="${g[0]}">${pic(g[0],g[1])}</button><figcaption>${esc(g[1])}</figcaption></figure>`).join("")}</details>`:`<h3>${fa(b.h).replace(/<\/?(div|p)[^>]*>/g,"")}</h3><div class="bt1">${fa(b.body)}</div>`).join("")}
+  <h3>${T("خلاصه درس","Kurz gesagt")}</h3><div class="txt"><ul>${l.sum.map(g=>`<li>${fa(g).replace(/<\/?(div|p)[^>]*>/g,"")}</li>`).join("")}</ul></div>
+  <h3>${T("خودت را امتحان کن","Teste dich")}</h3>${l.mc.map((m,k)=>bmc(l,k)).join("")}
+  <h3>${T("سوال تشریحی مثل امتحان","Offene Aufgabe wie in der Prüfung")}</h3>${l.tasks.map(tk).join("")}
+  <details><summary>${T("لغت‌های این درس","Wörter")} (${num(l.words.length)})</summary><div class="row"><button data-a="bwall" data-v="${id}">${T("همه لغت‌ها به مرور","Alle Wörter merken")}</button></div>${l.words.map(w=>wrow(w)).join("")}</details>
+  <div class="row" style="margin-top:22px"><button class="${bdone(id)?"":"pri"}" data-a="bdone" data-v="${id}">${bdone(id)?T("برداشتن علامت تمام شد","Als offen markieren"):T("این درس را یاد گرفتم","Gelernt")}</button>${n?`<button data-a="bles" data-v="${n.id}">${T("درس بعدی","Nächste Lektion")}: ${esc(n.title)}</button>`:`<button class="pri" data-a="tab" data-v="exams">${T("رفتن به آزمون فصل","Zum Kapiteltest")}</button>`}</div>`;
+}
+function zoom(k,pts,alt){
+  let z=$("zoom");if(!z){z=document.createElement("dialog");z.id="zoom";document.body.append(z);z.addEventListener("close",()=>z.innerHTML="")}
+  const p=B.pic[k];z.innerHTML=`<div class="zb"><button data-a="zx">${T("بستن","Schließen")}</button><span></span><button data-a="zz" data-v="-1" aria-label="−">−</button><button data-a="zz" data-v="1" aria-label="+">+</button></div><div class="zs" dir="ltr"><div class="fgw" data-z="1" style="--ar:${p.w/p.h}">${pic(k,alt)}${(pts||[]).map((x,i)=>mk(x,i,0).replace('data-a="fgp"','tabindex="-1"')).join("")}</div></div>`;z.showModal();
+}
+const keepY=f=>{const y=scrollY;f();scrollTo(0,y)};
 /* ---------- Schreiben ---------- */
 let W=null,smp=null,wt=null,mcs={},aiAb=null;
 const isW=()=>sec==="schreiben",PT={A:12,B:8,C:4,D:0};
@@ -570,7 +627,7 @@ const clip=(s,ok)=>navigator.clipboard.writeText(s).then(()=>toast(ok||T("کپی
 /* ---------- Ereignisse ---------- */
 const AC={
   lang(){lang=lang==="fa"?"de":"fa";ls.set(LK+"lang",lang);draw(true)},
-  sec(v){go(v+(v==="schreiben"?"-learn":"-exams"))},tab(v){go(sec+"-"+v)},setup,start,close(){$("dlg").close()},
+  sec(v){go(v+(v==="schreiben"||v==="kolleg"?"-learn":"-exams"))},tab(v){go(sec+"-"+v)},setup,start,close(){$("dlg").close()},
   lesson(v){go("l-"+v)},res(v){go("r-"+v)},
   stp(v,b){const i=$(v);i.value=Math.max(1,(parseFloat(i.value)||0)+ +b.dataset.d)},
   resume(v){enter(clone(S.att[v]))},
@@ -594,7 +651,7 @@ const AC={
   retry(v){const a=S.att[v],only=qsOf(a).filter(q=>kind(q)!=="write"&&!isRight(q,a.ans[q.id],a)).map(q=>q.id);begin({exam:a.exam,mode:"none",parts:a.parts,only,left:{}})},
   delq(v){dlg(`<h2>${T("این نتیجه حذف شود؟","Ergebnis löschen?")}</h2><div class="row"><button class="pri" data-a="delok" data-v="${v}">${T("حذف","Löschen")}</button><button data-a="close">${T("نه","Nein")}</button></div>`)},
   delok(v){del("att",v);$("dlg").close();draw(true)},
-  wadd(v,b){const k=b.dataset.k;if(S.words[k])del("words",k);else{let w=null;for(const x of Object.values(E))for(const q of Object.values(x.qs))w=w||(q.vocab||[]).find(z=>z.w===v);for(const g of W?.phrases||[])w=w||g.w.find(z=>z.w===v);if(!w)return;put("words",k,mine(w))}
+  wadd(v,b){const k=b.dataset.k;if(S.words[k])del("words",k);else{let w=null;for(const x of Object.values(E))for(const q of Object.values(x.qs))w=w||(q.vocab||[]).find(z=>z.w===v);for(const g of W?.phrases||[])w=w||g.w.find(z=>z.w===v);for(const l of bles())w=w||l.words.find(z=>z.w===v);if(!w)return;put("words",k,mine(w))}
     if(tab==="words"&&!page)draw(true);else document.querySelectorAll(`[data-k="${k}"]`).forEach(z=>z.textContent=S.words[k]?T("حذف از مرور","Entfernen"):T("به مرور","Merken"))},
   waddall(v){let n=0;Object.values(E[v].qs).forEach(q=>(q.vocab||[]).forEach(w=>{const k=WK(w.w);if(!S.words[k]){put("words",k,mine(w));n++}}));draw(true);toast(T(num(n)+" لغت اضافه شد",n+" Wörter hinzugefügt"))},
   wnew(){const w={w:$("nw").value.trim(),fa:$("nf").value.trim(),ex:$("ne").value.trim()};if(!w.w||!w.fa){toast(T("لغت و معنی را بنویس","Wort und Bedeutung eingeben"));return}const k=WK(w.w);if(S.words[k]){toast(T("این لغت از قبل هست","Schon vorhanden"));return}put("words",k,mine(w));ls.set(LK+"draft",{});draw(true);toast(T("ذخیره شد","Gespeichert"))},
@@ -620,6 +677,22 @@ const AC={
   synow(){sy.run()},
   synoff(){sy.off();$("dlg").close();draw(true);toast(T("همگام‌سازی این دستگاه خاموش شد. اطلاعاتت سر جایش است.","Abgleich aus, Daten bleiben hier."))}
 };
+/* Biologie */
+Object.assign(AC,{
+  bles(v){go("b-"+v)},
+  bmc(v,b){const l=bles(b.dataset.l),i=+b.dataset.i;if(mcs[l.id+i]!=null)return;mcs[l.id+i]=+v;$("mc-"+l.id+"-"+i).outerHTML=bmc(l,i)},
+  bdone(v){if(bdone(v)){del("txt",blg(v));draw(true);return}put("txt",blg(v),{id:blg(v),k:"b",text:"1",l:v,started:Date.now()});const L=bles(),n=L[L.findIndex(l=>l.id===v)+1];toast(T("آفرین! این درس تمام شد.","Geschafft!"));if(n)go("b-"+n.id);else go("kolleg-exams")},
+  bwall(v){let n=0;bles(v).words.forEach(w=>{const k=WK(w.w);if(!S.words[k]){put("words",k,mine(w));n++}});document.querySelectorAll("[data-a=wadd]").forEach(z=>z.textContent=S.words[z.dataset.k]?T("حذف از مرور","Entfernen"):T("به مرور","Merken"));toast(T(num(n)+" لغت اضافه شد",n+" Wörter hinzugefügt"))},
+  bsay(v,b){hush();say(bles(page.b).blocks[+b.dataset.j].s.map(x=>x[0]))},
+  bht(){hideT=!hideT;keepY(()=>draw(true))},
+  fgh(v,b){const f=b.closest(".fig").id;hideP=!hideP;draw(true);$(f).scrollIntoView()},
+  fgr(v,b){b.nextElementSibling.hidden=false;b.remove()},
+  fgp(v,b){const f=b.closest(".fig");if(!f)return;const c=f.querySelector(`.pt1[data-i="${v}"]`),im=f.querySelector(".fgi").getBoundingClientRect(),two=getComputedStyle(f).display==="grid",top=two?innerHeight*.3-20:im.height+12;scrollTo({top:scrollY+c.getBoundingClientRect().top-top,behavior:matchMedia("(prefers-reduced-motion:reduce)").matches?"auto":"smooth"})},
+  fgi(v,b){AC.fgp(v,b)},
+  zoom(v,b){const x=bles(v).blocks[+b.dataset.j];zoom(x.img,x.pts,x.cap[0])},zoomp(v){zoom(v)},
+  zx(){$("zoom").close()},
+  zz(v){const w=$("zoom").querySelector(".fgw"),s=w.parentElement,o=+w.dataset.z,n=Math.min(5,Math.max(1,o+ +v*.75)),cx=(s.scrollLeft+s.clientWidth/2)/o,cy=(s.scrollTop+s.clientHeight/2)/o;w.dataset.z=n;w.style.setProperty("--z",n);s.scrollLeft=cx*n-s.clientWidth/2;s.scrollTop=cy*n-s.clientHeight/2}
+});
 /* Schreiben */
 Object.assign(AC,{
   wles(v){go("w-"+v)},wopen(v){go("t-"+v)},wnewt(v){wnew(v)},
