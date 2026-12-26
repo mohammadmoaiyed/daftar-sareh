@@ -156,7 +156,14 @@ figcaption{margin:8px 0}figcaption p{margin:0}figcaption .de{display:block}figca
 .hid{width:100%;border-style:dashed;color:var(--mu)}
 .rs{display:grid;grid-template-columns:minmax(0,1fr) 44px;direction:ltr;padding:10px 0;border-bottom:1px solid var(--ln);align-items:start}
 .rs .de{font-size:17px;font-weight:700}.rs .rf{grid-column:1/-1;text-align:right}
-.ht .rf{visibility:hidden}
+.ht .rf{display:none}
+.rf{text-align:right}
+.dh{direction:ltr}.dh span{display:block}.dh .rf{font-size:.78em;font-weight:500;color:var(--mu)}h3.dh{margin-top:26px}
+.txt .dh{margin-top:0}
+.du{margin:12px 0}.du .rf{margin-top:4px;padding-right:10px;border-right:3px solid var(--ln)}
+.bio li{margin:8px 0}.od{flex:1}.od .rf{font-size:.9em}
+.bt1 td .rf{font-size:.92em;color:var(--mu)}
+.lz .de,.lz .rf{display:block}.lz .rf{color:var(--mu)}
 .nt{background:var(--soft);border-radius:10px;padding:6px 14px;margin:10px 0}
 .bt{color:var(--mu);font-size:18px;text-align:start;unicode-bidi:plaintext;direction:inherit}
 .bt1 table{border-collapse:collapse;width:100%;margin:8px 0}.bt1 td{border:1px solid var(--ln);padding:7px 10px;vertical-align:top}.bt1 tr:first-child td{background:var(--soft);font-weight:700}
