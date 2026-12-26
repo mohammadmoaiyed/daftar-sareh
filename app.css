@@ -171,4 +171,4 @@ figcaption{margin:8px 0}figcaption p{margin:0}figcaption .de{display:block}figca
 .zb{display:flex;gap:8px;padding:8px 12px;background:var(--yel);color:#1d1a26}.zb span{flex:1}.zb button{border-color:#1d1a26;min-width:48px}
 .zs{flex:1;overflow:auto}.zs .fgw{--mh:calc(100dvh - 62px);width:calc(min(100vw,var(--mh)*var(--ar))*var(--z,1))}.zs .fgw img{border-radius:0}
 @media(min-width:760px){.fig{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:22px;align-items:start}.fgi{border:0}.fgi .fgw{--mh:78vh}}
-@media(max-width:500px){.bt1 td{padding:6px;font-size:14px;line-height:1.6;hyphens:auto}.bt1 td bdi{font-size:13px;overflow-wrap:break-word}}
+@media(max-width:500px){.bt1 td{padding:6px;font-size:14px;line-height:1.6;hyphens:auto}.bt1 td bdi{font-size:12.5px;overflow-wrap:normal;word-break:normal}.bt1 td:first-child{min-width:88px}}
