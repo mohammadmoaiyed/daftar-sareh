@@ -186,3 +186,7 @@ figcaption{margin:8px 0}figcaption p{margin:0}figcaption .de{display:block}figca
 @media(max-width:500px){.bt1 td{padding:6px;font-size:14px;line-height:1.6;hyphens:auto}.bt1 td bdi{font-size:12.5px;overflow-wrap:normal;word-break:normal}.bt1 td:first-child{min-width:88px}}
 .kp{margin:18px 0 6px;font-size:17px}.kp .rf{display:block;font-weight:400}
 .rf td{border:1px solid var(--mu);padding:6px 8px;vertical-align:top}.rf table{border-collapse:collapse}.rf .scroll{margin:8px 0}
+.pgs{border-top:3px solid var(--yel);margin-top:44px;padding-top:12px}.sph{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 14px;margin-bottom:10px;direction:ltr}.sph .rf{color:var(--mu)}
+.wt>.row{direction:rtl;align-items:center;justify-content:space-between}.wt .dh:first-of-type{margin-top:8px}
+.wt a{overflow-wrap:anywhere}.tl{width:fit-content;margin:26px 0 0;padding:4px 14px;border-radius:99px;background:var(--yel);color:#1b1b23;font-weight:700;font-size:15px}.tl+.dh{margin-top:12px}
+.wt{margin-top:26px}

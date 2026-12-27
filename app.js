@@ -161,7 +161,6 @@ function route(){
   if(h.startsWith("r-")&&S.att[h.slice(2)]&&E[S.att[h.slice(2)].exam]){page={r:h.slice(2)};sec=E[S.att[page.r].exam].section;tab="stats"}
   else if(h.startsWith("l-")&&E[h.slice(2)]){page={l:h.slice(2)};sec=E[page.l].section;tab=isK()?"exams":"lessons"}
   else if(h.startsWith("b-")&&bles(h.slice(2))){page={b:h.slice(2)};sec=fachOf(page.b);tab="learn"}
-  else if(h.startsWith("q-")&&B?.src.some(q=>q.id===h.slice(2))){page={q:h.slice(2)};sec=B.src.find(q=>q.id===page.q).fach||"kolleg";tab="learn"}
   else if(W&&h.startsWith("w-")&&W.lessons.some(l=>l.id===h.slice(2))){page={w:h.slice(2)};sec="schreiben";tab="learn"}
   else if(W&&h.startsWith("t-")&&S.txt[h.slice(2)]?.k==="e"){page={t:h.slice(2)};sec="schreiben";tab="write"}
   else{const [s,t]=h.split("-");if(SEC[s])sec=s;tab=tabsOf().some(x=>x[0]===t)?t:tabsOf()[0][0]}
@@ -175,7 +174,7 @@ function draw(quiet){
   $("secs").innerHTML=TOP.map(k=>{const n=exams(k).length;return `<button data-a="sec" data-v="${k}" aria-current="${k===(isK()?"kolleg":sec)}">${T(...SEC[k])}<small>${k==="schreiben"?T("آموزش","Training"):k==="kolleg"?T("۳ بخش","3 Fächer"):n?num(n)+T(" آزمون",n>1?" Prüfungen":" Prüfung"):T("خالی","leer")}</small></button>`}).join("");
   $("fach").hidden=!isK();$("fach").innerHTML=isK()?Object.keys(FACH).map(k=>`<button data-a="sec" data-v="${k}" aria-current="${k===sec}">${T(...FACH[k])}</button>`).join(""):"";
   $("tabs").innerHTML=tabsOf().map(t=>`<button data-a="tab" data-v="${t[0]}" aria-current="${t[0]===tab}">${T(t[1],t[2])}</button>`).join("");
-  $("main").innerHTML=page?.r?vResult(page.r):page?.l?vLesson(page.l):page?.b?vBio(page.b):page?.q?vQuelle(page.q):card?vCard():isW()?(!W?empty():page?.w?vWLesson(page.w):page?.t&&S.txt[page.t]?vText(page.t):({learn:vLearn,write:vWrite,models:vModels,words:vWords,score:vRubric,plugin:vPlug}[tab])()):({learn:vBioList,exams:vExams,key:vKey,lessons:vLessons,words:vWords,grammar:vGrammar,stats:vStats}[tab])();
+  $("main").innerHTML=page?.r?vResult(page.r):page?.l?vLesson(page.l):page?.b?vBio(page.b):card?vCard():isW()?(!W?empty():page?.w?vWLesson(page.w):page?.t&&S.txt[page.t]?vText(page.t):({learn:vLearn,write:vWrite,models:vModels,words:vWords,score:vRubric,plugin:vPlug}[tab])()):({learn:vBioList,exams:vExams,key:vKey,lessons:vLessons,words:vWords,grammar:vGrammar,stats:vStats}[tab])();
   if(!quiet){$("tabs").querySelector("[aria-current=true]")?.scrollIntoView({block:"nearest",inline:"center"});scrollTo(0,0)}
 }
 const empty=()=>isK()&&!loadErr?`<div class="empty"><h2>${T("بخش "+FACH[sec][0]+" هنوز خالی است","Noch nichts in "+FACH[sec][1])}</h2><p>${T("پی‌دی‌اف‌های "+FACH[sec][0]+" را در چت بفرست تا درس‌ها، شکل‌ها و آزمونش اینجا بیاید.","Schick die PDFs im Chat, dann erscheinen Lektionen, Abbildungen und Tests hier.")}</p></div>`:`<div class="empty"><h2>${T("هنوز آزمونی در بخش «"+SEC[sec][0]+"» نیست","Noch keine Prüfung im Bereich "+SEC[sec][1])}</h2><p>${loadErr?T("بعضی فایل‌ها باز نشدند. اینترنت را چک کن و صفحه را دوباره باز کن.","Einige Dateien konnten nicht geladen werden. Bitte Seite neu öffnen."):T("پی‌دی‌اف را در چت بفرست تا سوال‌هایش اینجا به آزمون تستی تبدیل شود.","Schick das PDF im Chat, dann erscheinen die Aufgaben hier als Prüfung.")}</p></div>`;
@@ -481,33 +480,27 @@ const inl=t=>fa(t).replace(/<\/?(div|p)[^>]*>/g,"");
 const duo=x=>`${x[0]?`<div class="de" lang="de">${inl(x[0])}</div>`:""}${x[1]?`<div class="rf" dir="rtl">${inl(x[1])}</div>`:""}`;
 const duob=B0=>B0.map(x=>x.tb?`<div class="scroll"><table dir="ltr">${x.tb.map(r=>`<tr>${r.map(c=>`<td>${duo(c)}</td>`).join("")}</tr>`).join("")}</table></div>`:`<div class="du">${duo(x)}</div>`).join("");
 const dh=(d,f)=>`<h3 class="dh"><span class="de" lang="de">${d}</span><span class="rf" dir="rtl">${f}</span></h3>`;
-const vread=(b,j)=>`<div class="rd"><div class="row"><button data-a="bsay" data-j="${j}">${T("پخش کل متن","Vorlesen")}</button></div>${b.s.map(x=>`<div class="rs"><div class="de">${esc(x[0])}</div>${sayb(x[0])}<div class="rf" dir="auto">${inl(x[1])}</div></div>`).join("")}<p class="mu">${T("از","Aus")}: <bdi>${esc(b.src)}</bdi></p>${b.note?`<div class="nt">${duob(b.note)}</div>`:""}</div>`;
 const bmc=(l,i)=>{const m=l.mc[i],v=mcs[l.id+i];return `<div class="q" id="mc-${l.id}-${i}"><div class="qh"><span class="n">${num(i+1)}</span><div class="t">${duo(m.q)}</div></div><div class="ops">${m.o.map((o,k)=>`<button class="op ${v==null?"":k===m.r?"ok":k===v?"no":""}" dir="ltr" data-a="bmc" data-l="${l.id}" data-i="${i}" data-v="${k}"><span class="od">${duo(o)}</span></button>`).join("")}</div>${v==null?"":`<p class="ver ${v===m.r?"ok":"no"}">${v===m.r?T("درست","Richtig"):T("نه، جواب سبز درست است","Nein, die grüne Antwort stimmt")}</p><div class="du">${duo(m.why)}</div>`}</div>`};
 function vBioList(){
   if(!B||!bles().length)return empty();
-  const L=bles(),Q=B.src.filter(q=>(q.fach||"kolleg")===sec),n=L.findIndex(l=>!bdone(l.id)),d=L.filter(l=>bdone(l.id)).length;
-  return `<h2>${T((sec==="kolleg"?"زیست‌شناسی":FACH[sec][0])+" از صفر",FACH[sec][1]+" von Anfang an")}</h2><p>${T("از درس ۱ شروع کن و به ترتیب برو جلو. تدریس آلمانی است و ترجمه فارسی زیر هر بخش است.","Beginne mit Lektion 1 und gehe der Reihe nach vor.")}</p>
+  const L=bles(),n=L.findIndex(l=>!bdone(l.id)),d=L.filter(l=>bdone(l.id)).length;
+  return `<h2>${T((sec==="kolleg"?"زیست‌شناسی":FACH[sec][0])+" از صفر",FACH[sec][1]+" von Anfang an")}</h2><p>${T("از درس ۱ شروع کن و به ترتیب برو جلو. هر درس صفحه به صفحه جلو می‌رود: عکس صفحه پی‌دی‌اف، متن کامل همان صفحه، بعد تدریسش. همه چیز آلمانی است و ترجمه فارسی زیرش آمده.","Beginne mit Lektion 1. Jede Lektion geht Seite für Seite vor: PDF-Seite, vollständiger Text, dann der Unterricht dazu.")}</p>
   <p class="mu">${T(num(d)+" از "+num(L.length)+" درس تمام شده",d+" von "+L.length+" Lektionen fertig")}</p>
   ${n>=0?`<div class="row"><button class="pri" data-a="bles" data-v="${L[n].id}">${d?T("ادامه","Weiter"):T("شروع","Start")}: ${esc(T(L[n].title,L[n].de))}</button></div>`:""}
   ${fchap().map((k,i)=>`<h3 class="kh">${T("فصل","Kapitel")} ${num(i+1)}: ${esc(T(k.title,k.de))} <bdi class="mu">${esc(T(k.de,k.title))}</bdi></h3>${k.lessons.length?k.lessons.map(l=>`${k.parts?.[l.id]?`<h4 class="kp"><span class="de" lang="de">${esc(k.parts[l.id][1])}</span><span class="rf" dir="rtl">${esc(k.parts[l.id][0])}</span></h4>`:""}<button class="lz" data-a="bles" data-v="${l.id}"><span class="ln ${bdone(l.id)?"dn":""}">${bdone(l.id)?"✓":num(L.indexOf(l)+1)}</span><span><b class="de" lang="de">${esc(l.de)}</b><span class="rf" dir="rtl">${esc(l.title)}</span></span></button>`).join("")+`<div class="row"><button data-a="tab" data-v="exams">${T(k.tests?.length>1?"آزمون‌های این فصل":"آزمون این فصل",k.tests?.length>1?"Tests zu diesem Kapitel":"Test zu diesem Kapitel")}</button></div>`
-  :`<p class="mu">${T("وقتی فایل این فصل را بفرستی، درس‌هایش اینجا می‌آید.","Kommt, sobald die Dateien da sind.")}</p>`}`).join("")}
-  ${Q.length?`<h3 class="kh">${T("متن کامل پی‌دی‌اف‌ها","Alle PDFs im Wortlaut")}</h3><p>${T("همه صفحه‌ها، عین متن و شکل‌های خود پی‌دی‌اف، با ترجمه فارسی زیر هر جمله.","Jede Seite mit Bild und vollständigem Text, darunter die persische Übersetzung.")}</p>${Q.map(q=>`<button class="lz" data-a="quelle" data-v="${q.id}"><span class="ln">${num(q.pages.length)}</span><span><b class="de" lang="de">${esc(q.datei)}</b><span class="rf" dir="rtl">${esc(q.fa)}، ${num(q.pages.length)} صفحه</span></span></button>`).join("")}`:""}`;
+  :`<p class="mu">${T("وقتی فایل این فصل را بفرستی، درس‌هایش اینجا می‌آید.","Kommt, sobald die Dateien da sind.")}</p>`}`).join("")}`;
 }
 const link=t=>inl(t).replace(/https:\/\/[^\s<]+/g,u=>`<a href="${u}" target="_blank" rel="noopener">${u}</a>`);
-function vQuelle(id){
-  const q=B.src.find(x=>x.id===id),n=q.pages.length;
-  const line=([k,d,f])=>k==="#"?dh(esc(d),inl(f)):k==="!"?`<div class="nt"><small class="mu">${T("یادداشت Claude، در پی‌دی‌اف نیست","Hinweis von Claude, nicht aus dem PDF")}</small>${duo([d,f])}</div>`:k==="-"?`<div class="ql ${d.length>42?"lg":""}">${duo([d,f])}</div>`:`<div class="rs"><div class="de" lang="de">${link(d)}</div>${/^https/.test(d)?"<span></span>":sayb(d)}<div class="rf" dir="rtl">${inl(f)}</div></div>`;
-  return `<div class="row"><button data-a="tab" data-v="learn">${T("همه درس‌ها","Alle Lektionen")}</button><button data-a="bht" aria-pressed="${hideT}">${hideT?T("نشان دادن ترجمه فارسی","Übersetzung zeigen"):T("پنهان کردن ترجمه فارسی","Übersetzung verdecken")}</button></div>
-  <div class="bio ${hideT?"ht":""}"><h2 class="dh"><span class="de" lang="de">${esc(q.datei)}</span><span class="rf" dir="rtl">${esc(q.fa)}</span></h2>
-  ${q.pages.map((p,i)=>{const L=p.tx.map((x,j)=>line(x)+(x[0]==="-"&&p.tx[j+1]?.[0]!=="-"?"</div>":"")).map((h,j)=>p.tx[j][0]==="-"&&p.tx[j-1]?.[0]!=="-"?`<div class="qg">`+h:h).join("");
-    return `<section class="qp"><h3>${T(n>1?q.art[1]+" "+num(i+1)+" از "+num(n):"صفحه پی‌دی‌اف",n>1?q.art[0]+" "+(i+1)+" / "+n:"PDF-Seite")}</h3><figure class="fg1"><button class="pgb" data-a="zoomp" data-v="${p.img}" aria-label="${T("بزرگ کن","Vergrößern")}">${pic(p.img,q.datei+" "+(i+1))}</button></figure>${L}</section>`}).join("")}</div>`;
-}
+/* PDF-Seite und ihr Wortlaut; danach folgt im Bauplan der Lektion der Unterricht zu dieser Seite */
+const vseite=b=>`<section class="pgs"><div class="sph"><b class="de" lang="de">${esc(b.de)}</b><span class="rf" dir="rtl">${esc(b.fa)}${b.w?T("، ادامه همین صفحه",""):""}</span></div><button class="pgb" data-a="zoomp" data-v="${b.img}" aria-label="${T("بزرگ کن","Vergrößern")}">${pic(b.img,b.de)}</button></section>`;
+const vwort=(b,j)=>{const line=([k,d,f])=>k==="#"?dh(esc(d),inl(f)):k==="!"?`<div class="nt"><small class="mu">${T("یادداشت Claude، در پی‌دی‌اف نیست","Hinweis von Claude, nicht aus dem PDF")}</small>${duo([d,f])}</div>`:k==="-"?`<div class="ql ${d.length>42?"lg":""}">${duo([d,f])}</div>`:`<div class="rs"><div class="de" lang="de">${link(d)}</div>${/^https/.test(d)?"<span></span>":sayb(d)}<div class="rf" dir="rtl">${inl(f)}</div></div>`,g=i=>b.tx[i]?.[0]==="-";
+  return `<div class="rd wt"><div class="row"><small class="mu">${T("متن خود صفحه","Text der Seite")}</small>${b.tx.filter(x=>x[0]===""||x[0]==="~").length>1?`<button data-a="bsay" data-j="${j}">${T("پخش کل متن","Vorlesen")}</button>`:""}</div>${b.tx.map((x,i)=>(g(i)&&!g(i-1)?`<div class="qg">`:"")+line(x)+(g(i)&&!g(i+1)?"</div>":"")).join("")}</div>`};
 function vBio(id){
   const L=bles(),i=L.findIndex(l=>l.id===id),l=L[i],n=L[i+1];
   const tk=(t,k)=>{const x=S.txt[xid(id+"t"+k)];return `<div class="q"><p class="de"><b>${esc(t[0])}</b></p><p class="rf" dir="rtl">${inl(t[1])}</p><textarea class="de" lang="de" rows="6" spellcheck="false" data-wx="${id}t${k}" placeholder="${T("اول خودت به آلمانی بنویس","Schreibe zuerst selbst")}" aria-label="${T("جواب تو","Deine Antwort")}">${esc(x?.text)}</textarea><details><summary>${T("نمونه جواب خوب","Musterlösung")}</summary><div class="txt de">${fmt(t[2])}</div><div class="rf" dir="rtl">${fa(t[3])}</div><p class="mu">${T("این جواب در پی‌دی‌اف نبود، خودم نوشته‌ام.","Nicht aus dem PDF, von Claude geschrieben.")}</p></details></div>`};
   return `<div class="row"><button data-a="tab" data-v="learn">${T("همه درس‌ها","Alle Lektionen")}</button><button data-a="bht" aria-pressed="${hideT}">${hideT?T("نشان دادن ترجمه فارسی","Übersetzung zeigen"):T("پنهان کردن ترجمه فارسی","Übersetzung verdecken")}</button></div><div class="bio ${hideT?"ht":""}"><h2 class="dh"><span class="de" lang="de">${i+1}. ${esc(l.de)}</span><span class="rf" dir="rtl">${esc(l.title)}</span></h2>
   <div class="txt" dir="ltr">${dh("Nach dieser Lektion:","بعد از این درس:")}<ul>${l.goal.map(g=>`<li>${duo(g)}</li>`).join("")}</ul></div>
-  ${l.blocks.map((b,j)=>b.t==="fig"?vfig(b,l,j):b.t==="read"?`${dh(inl(b.h[0]),inl(b.h[1]))}${vread(b,j)}`:b.t==="pages"?`<details class="pg"><summary>${T("خود صفحه‌های پی‌دی‌اف","Originalseiten")}</summary>${b.imgs.map(g=>`<figure class="fg1"><button class="pgb" data-a="zoomp" data-v="${g[0]}">${pic(g[0],g[1])}</button><figcaption>${duo([g[1],g[2]])}</figcaption></figure>`).join("")}</details>`:`${dh(inl(b.h[0]),inl(b.h[1]))}<div class="bt1">${duob(b.body)}</div>`).join("")}
+  ${l.blocks.map((b,j)=>(l.blocks[j-1]?.t==="wort"&&(b.t==="txt"||b.t==="fig")?`<p class="tl">${T("تدریس این قسمت","Erklärung dazu")}</p>`:"")+(b.t==="fig"?vfig(b,l,j):b.t==="seite"?vseite(b):b.t==="wort"?vwort(b,j):`${dh(inl(b.h[0]),inl(b.h[1]))}<div class="bt1">${duob(b.body)}</div>`)).join("")}
   ${dh("Kurz gesagt","خلاصه درس")}<div class="txt" dir="ltr"><ul>${l.sum.map(g=>`<li>${duo(g)}</li>`).join("")}</ul></div>
   ${dh("Teste dich","خودت را امتحان کن")}${l.mc.map((m,k)=>bmc(l,k)).join("")}
   ${dh("Offene Aufgabe wie in der Prüfung","سوال تشریحی مثل امتحان")}${l.tasks.map(tk).join("")}
@@ -701,11 +694,11 @@ const AC={
 };
 /* Biologie */
 Object.assign(AC,{
-  bles(v){go("b-"+v)},quelle(v){go("q-"+v)},
+  bles(v){go("b-"+v)},
   bmc(v,b){const l=bles(b.dataset.l),i=+b.dataset.i;if(mcs[l.id+i]!=null)return;mcs[l.id+i]=+v;$("mc-"+l.id+"-"+i).outerHTML=bmc(l,i)},
   bdone(v){if(bdone(v)){del("txt",blg(v));draw(true);return}put("txt",blg(v),{id:blg(v),k:"b",text:"1",l:v,started:Date.now()});const L=bles(),n=L[L.findIndex(l=>l.id===v)+1];toast(T("آفرین! این درس تمام شد.","Geschafft!"));if(n)go("b-"+n.id);else go(sec+"-exams")},
   bwall(v){let n=0;bles(v).words.forEach(w=>{const k=WK(w.w);if(!S.words[k]){put("words",k,mine(w));n++}});document.querySelectorAll("[data-a=wadd]").forEach(z=>z.textContent=S.words[z.dataset.k]?T("حذف از مرور","Entfernen"):T("به مرور","Merken"));toast(T(num(n)+" لغت اضافه شد",n+" Wörter hinzugefügt"))},
-  bsay(v,b){hush();say(bles(page.b).blocks[+b.dataset.j].s.map(x=>x[0]))},
+  bsay(v,b){hush();say(bles(page.b).blocks[+b.dataset.j].tx.filter(x=>(!x[0]||x[0]==="~")&&!/^https/.test(x[1])).map(x=>x[1]))},
   bht(){hideT=!hideT;keepY(()=>draw(true))},
   fgh(v,b){const f=b.closest(".fig").id;hideP=!hideP;draw(true);$(f).scrollIntoView()},
   fgr(v,b){b.nextElementSibling.hidden=false;b.remove()},
