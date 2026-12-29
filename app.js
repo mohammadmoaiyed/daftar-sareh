@@ -458,7 +458,7 @@ const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){io.uno
 new MutationObserver(()=>{document.querySelectorAll("img.ld:not([data-o])").forEach(i=>{i.dataset.o=1;io.observe(i)});if(document.querySelector(".fgi"))fgon()}).observe(document.body,{childList:true,subtree:true});
 const pic=(k,alt)=>{const p=B?.pic[k];return p?`<img class="ld" data-p="${k}" width="${p.w}" height="${p.h}" alt="${esc(alt||"")}">`:""};
 const mk=(p,i,q)=>`<${q?"span":"button"} class="mk" style="left:${p[0]}%;top:${p[1]}%" ${q?"":`data-a="fgp" data-v="${i}" aria-label="${num(i+1)}"`}>${q?"":num(i+1)}</${q?"span":"button"}>`;
-const qfig=q=>q.fig&&B?.pic[q.fig[0]]?`<div class="fgw qf" style="--ar:${B.pic[q.fig[0]].w/B.pic[q.fig[0]].h}">${pic(q.fig[0],"Abbildung")}${mk([q.fig[1],q.fig[2]],0,1)}</div>`:"";
+const qfig=q=>q.fig&&B?.pic[q.fig[0]]?`<div class="fgw qf" style="--ar:${B.pic[q.fig[0]].w/B.pic[q.fig[0]].h}">${pic(q.fig[0],"Abbildung")}${q.fig[1]==null?"":mk([q.fig[1],q.fig[2]],0,1)}</div>`:"";
 const sayb=t=>`<button class="sp" data-a="say" data-v="${esc(t)}" aria-label="${T("تلفظ","Aussprache")}"><svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><path d="M2 7h4l5-4v14l-5-4H2z" fill="currentColor"/><path d="M14 6q3 4 0 8" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>`;
 function vfig(b,l,j){
   const p=B.pic[b.img],P=b.pts,cap=`<figcaption><span class="de">${esc(b.cap[0])}</span><div class="rf" dir="rtl">${inl(b.cap[1])}</div><small class="mu">${T("از","Aus")}: <bdi>${esc(b.src)}</bdi></small></figcaption>`;
