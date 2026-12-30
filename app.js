@@ -455,7 +455,9 @@ const bles=id=>!B?(id?undefined:[]):id?B.chap.flatMap(k=>k.lessons).find(l=>l.id
 const fachOf=id=>B.chap.find(k=>k.lessons.some(l=>l.id===id)).fach||"kolleg";
 const blg=id=>"b"+id+"done",bdone=id=>!!S.txt[blg(id)];
 /* Bilder erst laden, wenn sie in die Naehe des Bildschirms kommen */
-const PC={},pload=i=>{const f=B?.pic[i.dataset.p]?.f;if(!f)return;(PC[f]=PC[f]||getJ("img/"+f)).then(u=>{i.src=u;i.classList.remove("ld")},()=>{delete PC[f];i.alt=T("عکس باز نشد. اینترنت را چک کن و صفحه را دوباره باز کن.","Bild nicht geladen.")})};
+/* "paket#bild": mehrere Bilder in einer Datei (nur Claude-Fassung, siehe src/artefakt.js) */
+const PK={},iget=f=>{const [k,n]=f.split("#");return n?(PK[k]=PK[k]||getJ("img/"+k)).then(o=>o[n],e=>{delete PK[k];throw e}):getJ("img/"+f)};
+const PC={},pload=i=>{const f=B?.pic[i.dataset.p]?.f;if(!f)return;(PC[f]=PC[f]||iget(f)).then(u=>{i.src=u;i.classList.remove("ld")},()=>{delete PC[f];i.alt=T("عکس باز نشد. اینترنت را چک کن و صفحه را دوباره باز کن.","Bild nicht geladen.")})};
 const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){io.unobserve(e.target);pload(e.target)}}),{rootMargin:"700px"});
 new MutationObserver(()=>{document.querySelectorAll("img.ld:not([data-o])").forEach(i=>{i.dataset.o=1;io.observe(i)});if(document.querySelector(".fgi"))fgon()}).observe(document.body,{childList:true,subtree:true});
 const pic=(k,alt)=>{const p=B?.pic[k];return p?`<img class="ld" data-p="${k}" width="${p.w}" height="${p.h}" alt="${esc(alt||"")}">`:""};
